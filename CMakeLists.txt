@@ -54,8 +54,15 @@ target_link_libraries(artevents PRIVATE lw)
 add_executable(artlapse tools/artlapse.cpp)
 target_link_libraries(artlapse PRIVATE lw)
 
+# The display layer: the pixel-art scalers and the CRT filter. Shared, because
+# the clips should look like what the viewer shows rather than like raw output
+# nearest-scaled by ffmpeg.
+add_library(lwdisplay viewer/crt.cpp viewer/scalers.cpp)
+target_include_directories(lwdisplay PUBLIC viewer)
+target_compile_options(lwdisplay PRIVATE -Wall -Wextra)
+
 add_executable(artrender tools/artrender.cpp)
-target_link_libraries(artrender PRIVATE lw)
+target_link_libraries(artrender PRIVATE lw lwdisplay)
 target_link_libraries(lw_check PRIVATE lw)
 
 enable_testing()
@@ -92,9 +99,9 @@ if(SDL3_FOUND)
       ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
   target_link_libraries(imgui PUBLIC SDL3::SDL3)
 
-  add_executable(lwviewer viewer/main.cpp viewer/crt.cpp viewer/scalers.cpp)
+  add_executable(lwviewer viewer/main.cpp)
   target_include_directories(lwviewer PRIVATE viewer)
-  target_link_libraries(lwviewer PRIVATE lw imgui SDL3::SDL3)
+  target_link_libraries(lwviewer PRIVATE lw lwdisplay imgui SDL3::SDL3)
   target_compile_options(lwviewer PRIVATE -Wall -Wextra)
 else()
   message(STATUS "SDL3 not found; skipping lwviewer")

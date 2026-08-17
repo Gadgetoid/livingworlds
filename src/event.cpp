@@ -131,17 +131,23 @@ int Progress(std::uint32_t a, std::uint32_t t, std::uint32_t b) {
 
 // seg15:1140, 0x11B8 to 0x1245.
 bool BracketColorKeys(const std::vector<ColorKey>& keys, std::uint32_t t,
-                      std::size_t& prev, std::size_t& next) {
+                      std::size_t& prev, std::size_t& next, bool stepAtKey) {
     if (keys.empty()) return false;
     const std::size_t n = keys.size();
+    // DEVIATION when stepAtKey: strictly after instead of at-or-after. See the
+    // note in event.hpp -- this is the September rain fix and it is the only
+    // place this port knowingly disagrees with the binary.
+    auto reached = [&](std::size_t i) {
+        return stepAtKey ? keys[i].time > t : keys[i].time >= t;
+    };
     next = 0;
-    if (keys[0].time >= t) {
+    if (reached(0)) {
         prev = 0;
         return true;
     }
     for (std::size_t i = 1; i < n; ++i) {
         next = i;
-        if (keys[i].time >= t) {
+        if (reached(i)) {
             prev = i - 1;
             return true;
         }

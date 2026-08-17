@@ -105,7 +105,7 @@ public:
     // has luma 69, deviation 71, mean row 236. The clear side is the sky between
     // the mountains and the trees.
     void DrawOnto(std::uint8_t* dst, int dstW, int dstH, int atX, int atY,
-                  const cImage* sky = nullptr) const;
+                  const cImage* sky = nullptr, int scale = 1) const;
 
 private:
     cRect bounds_;

@@ -211,6 +211,48 @@ public:
     // entries. Not what the engine does; see Scene::Render.
     void SetBlendCycling(bool on) { blendCycling_ = on; }
 
+    // DEVIATION, on by default. Where several palette keys share a time the
+    // engine holds the first of them for that whole second and steps to the last
+    // one only the second after, which draws September's rain sheet in its
+    // placeholder white for sixteen frames. On, the step lands on the named
+    // second. Identical to the engine wherever a time carries one key, which is
+    // 8832 of the file's 9355. See BracketColorKeys in event.hpp.
+    void SetStepAtKey(bool on) { stepAtKey_ = on; lastMix_ = -1; }
+    bool StepAtKey() const { return stepAtKey_; }
+
+    // ADDITION, off by default (1). Composes at N times the scene size with every
+    // position computed at N times the precision, maps to RGB there, and box
+    // downsamples. The engine's positions are integers -- cMoon interpolates its
+    // arc per mille and truncates -- so at speed it stair-steps a pixel at a time
+    // diagonally, and this turns that into a sub-pixel slide.
+    //
+    // It only reaches the effects that interpolate a position continuously,
+    // which is cMoon and cCloud. cMovImag, cFairy, cFireFly and cSStar step
+    // between authored points, so their motion is discrete in the data and
+    // nothing here can smooth it.
+    //
+    // Cost is N squared on the composite and the palette map. Downsampling has
+    // to happen in RGB, because averaging palette indices is meaningless.
+    void SetSupersample(int n);
+    int Supersample() const { return super_; }
+
+    // ADDITION, off by default, and only meaningful with Supersample above 1.
+    //
+    // A box filter of exactly one output pixel has a comb-shaped response: when
+    // a sprite lands pixel-aligned it returns the source colours untouched, and
+    // at half-alignment every edge is a 50/50 blend. So a moving sprite pulses
+    // between sharp and soft once per pixel it crosses. Raising N refines the
+    // positions but not this, because the aligned case is exactly sharp by
+    // construction.
+    //
+    // On, the downsample uses a triangular window two output pixels wide, which
+    // is phase-stable: the response no longer depends on where the sprite sits.
+    // The price is that it applies to the whole frame, so the static art is
+    // softened as well -- the sharp state was the original art, so nothing can
+    // remove the pulse without giving that up.
+    void SetFeather(bool on) { feather_ = on; }
+    bool Feather() const { return feather_; }
+
     // Renders the scene at `ms`. The cycling bands take their offset from the
     // frames elapsed since the last seek; see CyclingTimeline.
     void Render(std::uint64_t ms, std::uint8_t* rgb);
@@ -382,7 +424,11 @@ private:
     std::vector<std::pair<std::uint16_t, std::vector<PaletteEntry>>> palCache_;
     std::vector<std::uint32_t> accum_;
     std::vector<std::uint8_t> baseSurface_;   // decoded once, never changes
+    std::vector<std::uint8_t> baseSuper_;     // and nearest-upscaled by super_
     std::vector<std::uint8_t> surface_;
+    int super_ = 1;
+    bool feather_ = false;
+    std::vector<int> tent_;
 
     // cMonth+0x58 and +0x60 with their cache keys at +0x5C and +0x64, the last
     // mix at +0x68, and the table the blend lands in at +0x04.
@@ -400,7 +446,11 @@ private:
     std::uint8_t fireFlyIndex_ = 0;
     bool overlaysOn_ = true;
     bool smoothPalette_ = true;
+    // Off here and on in the viewer. It is a departure from the engine -- the
+    // engine steps a band by whole entries -- so the renderers, whose output is
+    // the evidence, do not take it unless asked.
     bool blendCycling_ = false;
+    bool stepAtKey_ = true;
     std::uint32_t span_ = 0;
 
     const std::vector<PaletteEntry>* PaletteFor(std::uint16_t id);

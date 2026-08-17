@@ -54,15 +54,15 @@ emit() {  # emit <outfile> <log> <fps> <month> <mode-and-args...>
 emit_clip() {  # emit_clip <outfile> <log> <month> <start> <dur> <step> <samples> <crop> <title>
   outf=$1; log=$2; m=$3; start=$4; dur=$5; step=$6; samples=$7; crop=$8; card=$9
   if [ "$crop" = "-" ]; then
-    chain="scale=$OW:$OH:flags=neighbor"
+    chain="null"
   else
-    chain="crop=$crop,scale=$OW:$OH:flags=neighbor:force_original_aspect_ratio=decrease,pad=$OW:$OH:(ow-iw)/2:(oh-ih)/2"
+    chain="crop=$crop,scale=$OW:$OH:force_original_aspect_ratio=decrease,pad=$OW:$OH:(ow-iw)/2:(oh-ih)/2"
   fi
   # The card fades in over the first frames and out at three seconds, so a reel
   # of these reads as captions rather than as a wall of permanent text.
   fade="format=rgba,fade=in:st=0:d=0.4:alpha=1,fade=out:st=3:d=0.6:alpha=1"
-  printf './build/artrender "%s" %s clip %s %s %s %s 2>"%s" | ffmpeg -hide_banner -loglevel error -y -f rawvideo -pix_fmt rgb24 -s %sx%s -r %s -i - -loop 1 -i "%s" -filter_complex "[0:v]%s[v];[1:v]%s[t];[v][t]overlay=0:0:shortest=1[o]" -map "[o]" -r 60 -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p "%s" && echo "ok   %s" || echo "FAIL %s"\n' \
-    "$ART" "$m" "$start" "$dur" "$step" "$samples" "$log" "$W" "$H" "$RATE" "$card" \
+  printf './build/artrender "%s" %s clip %s %s %s %s 1 2>"%s" | ffmpeg -hide_banner -loglevel error -y -f rawvideo -pix_fmt rgb24 -s %sx%s -r %s -i - -loop 1 -i "%s" -filter_complex "[0:v]%s[v];[1:v]%s[t];[v][t]overlay=0:0:shortest=1[o]" -map "[o]" -r 60 -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p "%s" && echo "ok   %s" || echo "FAIL %s"\n' \
+    "$ART" "$m" "$start" "$dur" "$step" "$samples" "$log" "$OW" "$OH" "$RATE" "$card" \
     "$chain" "$fade" "$outf" "$outf" "$outf" >> "$JOBFILE"
 }
 

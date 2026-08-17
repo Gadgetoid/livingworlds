@@ -58,20 +58,30 @@ bool cImage::LoadRecord(const std::uint8_t* data, std::size_t size) {
     return pixels_.size() == need;
 }
 
+// `atX`/`atY` and the destination are in destination pixels, so at scale > 1
+// they carry the sub-pixel part of the position and each source pixel becomes a
+// scale by scale block. The stencil stays at scene resolution and is sampled
+// back down, because it is the month's own 1bpp bitmap and there is nothing
+// finer to ask it.
 void cImage::DrawOnto(std::uint8_t* dst, int dstW, int dstH, int atX, int atY,
-                      const cImage* sky) const {
-    for (int y = 0; y < header_.height; ++y) {
-        const int dy = atY + y;
-        if (dy < 0 || dy >= dstH) continue;
+                      const cImage* sky, int scale) const {
+    if (scale < 1) scale = 1;
+    for (int y = 0; y < header_.height; ++y)
         for (int x = 0; x < header_.width; ++x) {
-            const int dx = atX + x;
-            if (dx < 0 || dx >= dstW) continue;
             const std::uint8_t v = PixelAt(x, y);
             if (v == 0) continue;                    // BuildMask's PALETTEINDEX(0)
-            if (sky && sky->PixelAt(dx, dy)) continue;
-            dst[static_cast<std::size_t>(dy) * dstW + dx] = v;
+            const int bx = atX + x * scale, by = atY + y * scale;
+            for (int sy = 0; sy < scale; ++sy) {
+                const int dy = by + sy;
+                if (dy < 0 || dy >= dstH) continue;
+                for (int sx = 0; sx < scale; ++sx) {
+                    const int dx = bx + sx;
+                    if (dx < 0 || dx >= dstW) continue;
+                    if (sky && sky->PixelAt(dx / scale, dy / scale)) continue;
+                    dst[static_cast<std::size_t>(dy) * dstW + dx] = v;
+                }
+            }
         }
-    }
 }
 
 std::uint8_t cImage::PixelAt(int x, int y) const {

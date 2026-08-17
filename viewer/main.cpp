@@ -42,11 +42,20 @@ struct App {
     bool followClock = false;
     bool overlays = true;
     bool smoothPalette = true;
-    bool blendCycling = false;
+    bool blendCycling = true;
+    bool stepAtKey = true;
+    int super = 1;                  // subpixel motion: compose at N x, downsample
+    bool feather = false;           // phase-stable downsample, see Scene::SetFeather
+    double wallSecond = -1.0;       // the whole second std::time last reported
 
     lw::CrtSettings crt;
     int scaler = 5;                 // index into lw::kScalers; Super2xSaI
-    bool blendMotion = true;
+    // Off. It averages whole frames, so anything animated by palette cycling --
+    // January's chimney smoke, February's snow -- is averaged across unrelated
+    // band offsets and smears. It is also a literal no-op at 1x, where the 62ms
+    // span holds one engine frame, and Subpixel supersedes it for position by
+    // fixing that outright instead of averaging over it.
+    bool blendMotion = false;
     bool linearFit = true;          // how SDL fits the texture to the window
     bool showPalette = true;
     bool showEvents = false;
@@ -58,6 +67,21 @@ struct App {
     int texW = 0, texH = 0;
     double filterMs = 0.0;
 
+    // What the pixels on screen are a function of. The scene clock is
+    // quantised to the engine's own 62ms frame, so at 1x the whole
+    // scene-scaler-filter pipeline runs sixteen times a second however fast the
+    // display refreshes. Without this the viewer burns a core redrawing frames
+    // identical to the one before.
+    struct Key {
+        std::uint64_t frame = ~0ull;
+        std::uint32_t seek = 0;
+        int month = 0, scaler = -1;
+        bool overlays = false, smooth = false, cycling = false, stepAtKey = false;
+        bool motion = false, crt = false, feather = false;
+        int super = 1;
+        bool operator==(const Key&) const = default;
+    } shownKey;
+
     bool Load(int m) {
         lw::Scene fresh;
         if (!fresh.Load(art, m)) return false;
@@ -65,6 +89,10 @@ struct App {
         month = m;
         rgb.assign(static_cast<std::size_t>(scene.Width()) * scene.Height() * 3, 0);
         loaded = true;
+        scene.SetBlendCycling(blendCycling);
+        scene.SetStepAtKey(stepAtKey);
+        scene.SetSupersample(super);
+        scene.SetFeather(feather);
         Seek();
         return true;
     }
@@ -132,8 +160,8 @@ void DrawPanel(App& app, double dt) {
         app.Seek();
     }
 
-    ImGui::Text("t = %.0f of %u, seek at %u", app.when, app.scene.Span(),
-                app.scene.SeekTime());
+    ImGui::Text("t %.0f / %u", app.when, app.scene.Span());
+    ImGui::Text("seek at %u", app.scene.SeekTime());
     ImGui::Separator();
 
     ImGui::Checkbox("Run", &app.running);
@@ -165,9 +193,45 @@ void DrawPanel(App& app, double dt) {
     ImGui::SameLine();
     if (ImGui::Checkbox("Blend cycling", &app.blendCycling))
         app.scene.SetBlendCycling(app.blendCycling);
-    ImGui::Text("cycle set %d, %zu bands, %zu overlays placed",
-                app.scene.ActiveSet(), app.scene.Bands().size(),
-                app.scene.Overlays().size());
+    // The one place this port knowingly disagrees with the binary. Off is what
+    // the engine does; see BracketColorKeys in event.hpp.
+    if (ImGui::Checkbox("Key step fix", &app.stepAtKey))
+        app.scene.SetStepAtKey(app.stepAtKey);
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip(
+            "Deviation. Where several palette keys share a time the engine\n"
+            "holds the first for that second and steps to the last one the\n"
+            "second after, which draws September's rain sheet in its\n"
+            "placeholder white for sixteen frames. On, the step lands on the\n"
+            "named second.");
+    ImGui::Text("set %d, %zu bands", app.scene.ActiveSet(),
+                app.scene.Bands().size());
+    ImGui::Text("%zu overlays placed", app.scene.Overlays().size());
+
+    // An addition, not a transcription: the engine's positions are integers.
+    static const char* kSuper[] = {"Off", "2x", "3x", "4x", "6x", "8x"};
+    static const int kSuperN[] = {1, 2, 3, 4, 6, 8};
+    int si = 0;
+    for (int i = 0; i < 6; ++i) if (kSuperN[i] == app.super) si = i;
+    if (ImGui::Combo("Subpixel", &si, kSuper, 6)) {
+        app.super = kSuperN[si];
+        app.scene.SetSupersample(app.super);
+    }
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip(
+            "Addition. Composes at N times the size with positions at N times\n"
+            "the precision, then downsamples in RGB. Reaches cMoon and cCloud,\n"
+            "which interpolate continuously; the list-walking effects step\n"
+            "between authored points and cannot be smoothed.");
+    if (ImGui::Checkbox("Feather", &app.feather)) app.scene.SetFeather(app.feather);
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip(
+            "Addition, needs Subpixel above Off. A box filter one pixel wide is\n"
+            "exactly sharp when a sprite is pixel-aligned and half-blended when\n"
+            "it is not, so a moving sprite pulses between the two once per pixel\n"
+            "crossed. This uses a triangular window two pixels wide, whose\n"
+            "response does not depend on where the sprite sits. It softens the\n"
+            "still art too: the sharp state was the original pixels.");
 
     ImGui::Separator();
     if (ImGui::BeginCombo("Upscale", lw::kScalers[app.scaler].name)) {
@@ -229,8 +293,8 @@ void DrawPanel(App& app, double dt) {
         ImGui::BeginChild("events", ImVec2(0, 180), ImGuiChildFlags_Borders);
         for (std::size_t i : drawn) {
             const auto& o = app.scene.Overlays()[i];
-            ImGui::Text("kind %2u obj %5u slot %03X %s", o.kind, o.obj, o.slot,
-                        o.isList ? "list" : "one");
+            ImGui::Text("k%-2u obj %5u %03X%s", o.kind, o.obj, o.slot,
+                        o.isList ? " L" : "");
         }
         ImGui::EndChild();
     }
@@ -312,11 +376,23 @@ int main(int argc, char** argv) {
 
         if (app.followClock) {
             // How the original ran: the scene clock is the wall clock.
+            //
+            // std::time is whole seconds, and taking `when` straight from it
+            // pins the scene to a one-second grid. The engine's frame counter is
+            // not on that grid -- the cycling bands advance once per accepted
+            // 62ms frame, sixteen times a second -- so the palette has to keep
+            // moving between ticks. Re-sync on the second and run free inside it.
             const std::time_t tt = std::time(nullptr);
             const std::tm* lt = std::localtime(&tt);
+            const double wall = (lt->tm_mday - 1) * 86400.0 + lt->tm_hour * 3600.0 +
+                                lt->tm_min * 60.0 + lt->tm_sec;
             const double was = app.when;
-            app.when = (lt->tm_mday - 1) * 86400.0 + lt->tm_hour * 3600.0 +
-                       lt->tm_min * 60.0 + lt->tm_sec;
+            if (wall != app.wallSecond) {
+                app.wallSecond = wall;
+                app.when = wall;
+            } else {
+                app.when += dt;
+            }
             if (app.when < was) app.Seek();
         } else if (app.running) {
             app.when += dt * app.rate;
@@ -333,11 +409,27 @@ int main(int argc, char** argv) {
         // Faithful either way -- the engine really does step -- so it is a
         // choice, not a fix.
         const std::uint64_t nowMs = static_cast<std::uint64_t>(app.when * 1000.0);
+        const App::Key key{nowMs / lw::Scene::kFrameMs, app.scene.SeekTime(),
+                           app.month,     app.scaler,   app.overlays,
+                           app.smoothPalette, app.blendCycling, app.stepAtKey,
+                           app.blendMotion,   app.crt.on, app.feather,
+                           app.super};
+        const bool redraw = !(key == app.shownKey) || !app.texture;
+        app.shownKey = key;
+        if (redraw) {
         if (app.blendMotion) {
             const std::uint64_t span = std::max<std::uint64_t>(
                 static_cast<std::uint64_t>(dt * app.rate * 1000.0), lw::Scene::kFrameMs);
+            // Capped against the supersample factor, which costs N squared.
+            // At 400x and 4x an uncapped 24 sub-frames is 87ms an output frame,
+            // and the stutter that produces reads as jitter in the very motion
+            // both settings exist to smooth. Supersampling is the better half of
+            // the pair anyway: it fixes the position outright where this only
+            // ever averaged over it. What is left here is cycling aliasing at
+            // speed, which supersampling does not touch.
+            const int budget = std::max(2, 24 / (app.super * app.super));
             const int samples = std::clamp(
-                static_cast<int>(span / lw::Scene::kFrameMs), 2, 24);
+                static_cast<int>(span / lw::Scene::kFrameMs), 2, budget);
             app.scene.RenderAveragedMs(nowMs, span, samples, app.rgb.data());
         } else {
             app.scene.Render(nowMs, app.rgb.data());
@@ -367,6 +459,7 @@ int main(int argc, char** argv) {
 
         EnsureTexture(renderer, app, w, h);
         SDL_UpdateTexture(app.texture, nullptr, app.shown.data(), w * 4);
+        }  // redraw
 
         ImGui_ImplSDLRenderer3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
@@ -396,10 +489,13 @@ int main(int argc, char** argv) {
         const float density = io.DisplayFramebufferScale.x;
         const float panelPx = kPanelWidth * mainScale * density;
         const float availW = pxW - panelPx, availH = static_cast<float>(pxH);
-        const float fit = std::min(availW / w, availH / h);
+        // The texture's own size, which outlives the redraw block above.
+        const float tw = static_cast<float>(app.texW);
+        const float th = static_cast<float>(app.texH);
+        const float fit = std::min(availW / tw, availH / th);
         SDL_FRect dst;
-        dst.w = w * fit;
-        dst.h = h * fit;
+        dst.w = tw * fit;
+        dst.h = th * fit;
         dst.x = panelPx + (availW - dst.w) * 0.5f;
         dst.y = (availH - dst.h) * 0.5f;
         SDL_RenderTexture(renderer, app.texture, nullptr, &dst);

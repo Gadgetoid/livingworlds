@@ -701,6 +701,22 @@ bool Scene::Load(cArtFile& art, int month) {
 // LoadCycleList is LoadFromStream, so the list is cleared and every band of the
 // set in force is constructed fresh at offset zero. The event half is the gate
 // in LiveSinceSeek.
+// Composing at N times the scene size. The base bitmap is nearest-upscaled once
+// and reused, because it never changes.
+void Scene::SetSupersample(int n) {
+    if (n < 1) n = 1;
+    if (n == super_) return;
+    super_ = n;
+    const int w = Width(), h = Height();
+    const int sw = w * super_, sh = h * super_;
+    baseSuper_.assign(static_cast<std::size_t>(sw) * sh, 0);
+    for (int y = 0; y < sh; ++y)
+        for (int x = 0; x < sw; ++x)
+            baseSuper_[static_cast<std::size_t>(y) * sw + x] =
+                baseSurface_[static_cast<std::size_t>(y / super_) * w + x / super_];
+    surface_.assign(static_cast<std::size_t>(sw) * sh, 0);
+}
+
 void Scene::SeekTo(std::uint32_t t) {
     seekTime_ = t;
     cycling_.Build(*art_, cycleEvents_, t, FrameOf(t * 1000ull),
@@ -830,6 +846,21 @@ void Scene::DumpNear(std::uint32_t t, std::uint32_t window) const {
 // engine frame per second however fast the clip was played: a 60fps clip showed
 // sixty copies of each second. The engine accepts a frame every 62ms, so the
 // render clock has to be finer than the data's own resolution.
+// The same walk at `unit` instead of per mille, for the supersampled path.
+//
+// Per mille is the engine's own resolution and it is coarser than a pixel for
+// anything that crosses the frame: January's widest cloud travels 985 px over
+// 1000 steps, so one step is 0.98 px. Composing at N times the size therefore
+// changes nothing on its own -- the position only moves when p does, and when it
+// moves it still jumps most of a pixel. The addition has to compute progress N
+// times finer as well. At unit == 1000 this is ProgressMs exactly.
+static long ProgressFine(std::uint64_t a, std::uint64_t t, std::uint64_t b,
+                         long unit) {
+    if (t <= a || b <= a) return 0;
+    if (t >= b) return unit;
+    return static_cast<long>((t - a) * static_cast<std::uint64_t>(unit) / (b - a));
+}
+
 static int ProgressMs(std::uint64_t a, std::uint64_t t, std::uint64_t b) {
     if (t <= a || b <= a) return 0;
     if (t >= b) return 1000;
@@ -838,8 +869,10 @@ static int ProgressMs(std::uint64_t a, std::uint64_t t, std::uint64_t b) {
 
 void Scene::Compose(std::uint64_t ms) {
     const std::uint32_t t = static_cast<std::uint32_t>(ms / 1000);
-    const int w = Width(), h = Height();
-    std::memcpy(surface_.data(), baseSurface_.data(), surface_.size());
+    const int n = super_;
+    const int w = Width() * n, h = Height() * n;
+    std::memcpy(surface_.data(), n == 1 ? baseSurface_.data() : baseSuper_.data(),
+                surface_.size());
     if (!overlaysOn_) return;
 
     fireFlyIndex_ = 0;
@@ -852,11 +885,11 @@ void Scene::Compose(std::uint64_t ms) {
     }
     for (const auto& m : moons_) {
         if (t < m.start || t >= m.end) continue;
-        const int p = ProgressMs(m.start * 1000ull, ms, m.end * 1000ull);
-        const std::int16_t mx =
-            static_cast<std::int16_t>(m.x0 + (m.x1 - m.x0) * p / 1000);
-        const std::int16_t my =
-            static_cast<std::int16_t>(m.y0 + (m.y1 - m.y0) * p / 1000);
+        // n times finer than per mille, which is the whole point: the arc
+        // slides instead of stepping a whole pixel at a time.
+        const long p = ProgressFine(m.start * 1000ull, ms, m.end * 1000ull, 1000L * n);
+        const int mx = m.x0 * n + static_cast<int>((m.x1 - m.x0) * p / 1000);
+        const int my = m.y0 * n + static_cast<int>((m.y1 - m.y0) * p / 1000);
         // The traversed point is the sprite's centre, not its corner:
         // cMoon's move builds a cPoint from the interpolated position and hands
         // it to cRect::CentreOnPoint (seg16:094D), as its Load does once at
@@ -865,8 +898,9 @@ void Scene::Compose(std::uint64_t ms) {
         // the hole is where the moon goes: anchoring by the corner instead put
         // the halo most of its own width away from the disc it belongs to.
         images_[m.image].DrawOnto(surface_.data(), w, h,
-                                  mx - images_[m.image].Width() / 2,
-                                  my - images_[m.image].Height() / 2, Sky(true, ms));
+                                  mx - images_[m.image].Width() * n / 2,
+                                  my - images_[m.image].Height() * n / 2,
+                                  Sky(true, ms), n);
     }
     // A month does not keep a list of everything that has ever fired. Each of
     // its vf8 arms parks the object it builds in one named cMonth field, and a
@@ -934,7 +968,7 @@ void Scene::Compose(std::uint64_t ms) {
         } else if (!o.LiveAt(t)) {
             continue;
         }
-        std::int16_t x = o.x, y = o.y;
+        int x = o.x * n, y = o.y * n;
         if (o.sstar) {
             // One Load per sprite, each with its own point off the sequence.
             const std::size_t which =
@@ -942,16 +976,18 @@ void Scene::Compose(std::uint64_t ms) {
                                       o.points.size() - 1);
             const std::size_t i = static_cast<std::size_t>(o.points[which]);
             const cImage& sprite = images_[o.frames[sstarFrame]];
-            x = static_cast<std::int16_t>(o.path[i].first - sprite.Width() / 2);
-            y = static_cast<std::int16_t>(o.path[i].second - sprite.Height() / 2);
+            x = (o.path[i].first - sprite.Width() / 2) * n;
+            y = (o.path[i].second - sprite.Height() / 2) * n;
         } else if (o.stars) {
-            x = static_cast<std::int16_t>(-(SceneDayOfMonth(t) * 295 / 31));
-            y = static_cast<std::int16_t>(-(month_ * 26 / 12));
+            x = -(SceneDayOfMonth(t) * 295 / 31) * n;
+            y = -(month_ * 26 / 12) * n;
         } else if (o.scrolls) {
             // seg7:0711, with startX = -width and travel = width + sceneWidth.
+            // The crossing is a per-mille interpolation like cMoon's, so it is
+            // the other effect supersampling reaches.
             const int wImg = images_[o.image].Width();
-            const int p = ProgressMs(o.fire * 1000ull, ms, o.EndMs());
-            x = static_cast<std::int16_t>(-wImg + (wImg + w) * p / 1000);
+            const long p = ProgressFine(o.fire * 1000ull, ms, o.EndMs(), 1000L * n);
+            x = -wImg * n + static_cast<int>((wImg + Width()) * p / 1000);
         } else if (o.walksList && !o.path.empty()) {
             // cMovImag::Move (seg16:1315). The index is quantised straight off
             // the per-mille progress, with no interpolation between points:
@@ -975,11 +1011,11 @@ void Scene::Compose(std::uint64_t ms) {
             const std::size_t i = std::min<std::size_t>(
                 static_cast<std::size_t>(static_cast<long>(p) * o.path.size() / 1001),
                 o.path.size() - 1);
-            x = o.path[i].first;
-            y = o.path[i].second;
+            x = o.path[i].first * n;
+            y = o.path[i].second * n;
             if (o.image >= 0) {
-                x = static_cast<std::int16_t>(x - images_[o.image].Width() / 2);
-                y = static_cast<std::int16_t>(y - images_[o.image].Height() / 2);
+                x -= images_[o.image].Width() * n / 2;
+                y -= images_[o.image].Height() * n / 2;
             }
         }
         // cFireFly loads no bitmap. Its scratch at +0x14 is a w by h image that
@@ -992,10 +1028,10 @@ void Scene::Compose(std::uint64_t ms) {
         if (o.fireFly) {
             const int step = FireFlyStep(o, ms);
             if (step < 0) continue;
-            const int fx = o.path[step].first, fy = o.path[step].second;
+            const int fx = o.path[step].first * n, fy = o.path[step].second * n;
             drawn_.push_back(oi);
-            for (int dy = 0; dy < o.fireFlyH; ++dy)
-                for (int dx = 0; dx < o.fireFlyW; ++dx) {
+            for (int dy = 0; dy < o.fireFlyH * n; ++dy)
+                for (int dx = 0; dx < o.fireFlyW * n; ++dx) {
                     const int px = fx + dx, py = fy + dy;
                     if (px < 0 || py < 0 || px >= w || py >= h) continue;
                     surface_[static_cast<std::size_t>(py) * w + px] = fireFlyIndex_;
@@ -1018,7 +1054,7 @@ void Scene::Compose(std::uint64_t ms) {
             image = o.frames[f];
         }
         if (image >= 0) {
-            images_[image].DrawOnto(surface_.data(), w, h, x, y, Sky(o.sky, ms));
+            images_[image].DrawOnto(surface_.data(), w, h, x, y, Sky(o.sky, ms), n);
             drawn_.push_back(oi);
         }
     }
@@ -1077,7 +1113,7 @@ void Scene::LoadKeyPalette(const ColorKey& key, cColorTable& dst) {
 void Scene::AdvancePaletteTo(std::uint32_t t) {
     const std::uint32_t clock = t;
     std::size_t prev = 0, next = 0;
-    if (!BracketColorKeys(keys_, clock, prev, next)) return;
+    if (!BracketColorKeys(keys_, clock, prev, next, stepAtKey_)) return;
 
     if (prev != prevKey_) {
         if (prev == nextKey_) {
@@ -1264,10 +1300,77 @@ void Scene::Render(std::uint64_t ms, std::uint8_t* rgb) {
             shown_[i] = BlendEntry(here[i], next[i], frac);
     }
     Compose(ms);
-    for (std::size_t i = 0; i < surface_.size(); ++i) {
-        const PaletteEntry& e = shown_[surface_[i]];
-        rgb[i * 3] = e.r; rgb[i * 3 + 1] = e.g; rgb[i * 3 + 2] = e.b;
+    if (super_ == 1) {
+        for (std::size_t i = 0; i < surface_.size(); ++i) {
+            const PaletteEntry& e = shown_[surface_[i]];
+            rgb[i * 3] = e.r; rgb[i * 3 + 1] = e.g; rgb[i * 3 + 2] = e.b;
+        }
+        return;
     }
+    // Resolve the colour and average in one pass. The order is forced --
+    // averaging palette indices is meaningless, so the entry has to be looked up
+    // before anything is summed -- but the resolved image never has to exist:
+    // the palette is a 256-entry table that stays in cache, where a full-size
+    // RGB intermediate is 30MB at 8x and falls out of it, which cost more than
+    // the arithmetic did.
+    const int n = super_, w = Width(), h = Height(), sw = w * n, sh = h * n;
+    if (!feather_) {
+        const int area = n * n;
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) {
+                int r = 0, g = 0, b = 0;
+                for (int sy = 0; sy < n; ++sy) {
+                    const std::uint8_t* row =
+                        &surface_[static_cast<std::size_t>(y * n + sy) * sw + x * n];
+                    for (int sx = 0; sx < n; ++sx) {
+                        const PaletteEntry& e = shown_[row[sx]];
+                        r += e.r;
+                        g += e.g;
+                        b += e.b;
+                    }
+                }
+                const std::size_t o = (static_cast<std::size_t>(y) * w + x) * 3;
+                rgb[o] = static_cast<std::uint8_t>(r / area);
+                rgb[o + 1] = static_cast<std::uint8_t>(g / area);
+                rgb[o + 2] = static_cast<std::uint8_t>(b / area);
+            }
+        return;
+    }
+    // The triangular window, two output pixels wide. Weight w(d) falls linearly
+    // from the centre of the output pixel to n superpixels either side, so the
+    // total response is flat wherever the source sits: that is what stops the
+    // pulse, and it is also why the still art goes slightly soft.
+    if (static_cast<int>(tent_.size()) != 2 * n) {
+        tent_.assign(2 * n, 0);
+        for (int i = 0; i < 2 * n; ++i) {
+            const int d = 2 * i + 1 - 2 * n;              // twice the offset
+            tent_[i] = 2 * n - (d < 0 ? -d : d);
+        }
+    }
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            long r = 0, g = 0, b = 0, total = 0;
+            for (int sy = 0; sy < 2 * n; ++sy) {
+                int py = y * n + sy - n / 2;
+                py = py < 0 ? 0 : (py >= sh ? sh - 1 : py);
+                const std::uint8_t* row =
+                    &surface_[static_cast<std::size_t>(py) * sw];
+                for (int sx = 0; sx < 2 * n; ++sx) {
+                    int px = x * n + sx - n / 2;
+                    px = px < 0 ? 0 : (px >= sw ? sw - 1 : px);
+                    const int wt = tent_[sy] * tent_[sx];
+                    const PaletteEntry& e = shown_[row[px]];
+                    r += e.r * wt;
+                    g += e.g * wt;
+                    b += e.b * wt;
+                    total += wt;
+                }
+            }
+            const std::size_t o = (static_cast<std::size_t>(y) * w + x) * 3;
+            rgb[o] = static_cast<std::uint8_t>(r / total);
+            rgb[o + 1] = static_cast<std::uint8_t>(g / total);
+            rgb[o + 2] = static_cast<std::uint8_t>(b / total);
+        }
 }
 
 // The same exposure idea on the millisecond clock, for clips fast enough that

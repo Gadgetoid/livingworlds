@@ -18,6 +18,14 @@
 #include "lw/scene.hpp"
 #include "lw/stream.hpp"
 
+#include "crt.hpp"
+#include "scalers.hpp"
+
+namespace {
+constexpr int kSuper = 8;          // subpixel motion, 4.5ms a frame at this size
+constexpr int kScalerIndex = 5;    // Super2xSaI, the viewer's default
+}  // namespace
+
 int main(int argc, char** argv) {
     if (argc < 4) {
         std::fprintf(stderr, "usage: artrender <art> <month> lapse|clip ...\n");
@@ -38,6 +46,33 @@ int main(int argc, char** argv) {
     if (!scene.Load(art, month)) { std::fprintf(stderr, "month %d failed\n", month); return 1; }
     const int w = scene.Width(), h = scene.Height();
     std::vector<std::uint8_t> rgb(static_cast<std::size_t>(w) * h * 3);
+    // Super2xSaI, which is the viewer's default and doubles the size, so a clip
+    // comes out at 690x908 and ffmpeg has nothing left to scale.
+    const lw::Scaler& scaler = lw::kScalers[kScalerIndex];
+    const int outW = w * scaler.factor, outH = h * scaler.factor;
+    std::vector<std::uint32_t> packed(static_cast<std::size_t>(w) * h);
+    std::vector<std::uint32_t> shown(static_cast<std::size_t>(outW) * outH);
+    std::vector<std::uint8_t> out(static_cast<std::size_t>(outW) * outH * 3);
+    lw::CrtSettings crt;
+
+    // rgb24 in, rgb24 out, through the scaler and the filter. The intermediate
+    // is ABGR8888 because that is what both of those work in.
+    auto present_frame = [&](const std::uint8_t* src) -> const std::uint8_t* {
+        for (std::size_t i = 0; i < packed.size(); ++i)
+            packed[i] = 0xFF000000u |
+                        (static_cast<std::uint32_t>(src[i * 3 + 2]) << 16) |
+                        (static_cast<std::uint32_t>(src[i * 3 + 1]) << 8) |
+                        static_cast<std::uint32_t>(src[i * 3]);
+        std::fill(shown.begin(), shown.end(), 0xFF000000u);
+        scaler.fn(packed.data(), w, h, shown.data(), outW);
+        lw::CrtApply(shown.data(), outW, outH, scaler.factor, crt);
+        for (std::size_t i = 0; i < shown.size(); ++i) {
+            out[i * 3] = static_cast<std::uint8_t>(shown[i] & 0xFF);
+            out[i * 3 + 1] = static_cast<std::uint8_t>((shown[i] >> 8) & 0xFF);
+            out[i * 3 + 2] = static_cast<std::uint8_t>((shown[i] >> 16) & 0xFF);
+        }
+        return out.data();
+    };
 
     std::fprintf(stderr,
                  "month %2d: %dx%d, %zu palette keys, %zu band lives, %zu placed overlays\n",
@@ -72,6 +107,16 @@ int main(int argc, char** argv) {
         const std::uint32_t frames = argc > 5 ? std::strtoul(argv[5], nullptr, 10) : 484;
         const std::uint32_t step = argc > 6 ? std::strtoul(argv[6], nullptr, 10) : 1;
         const int samples = argc > 7 ? std::atoi(argv[7]) : 1;
+        // Presentation, on by default for clips: the clips are the thing people
+        // watch, so they get what the viewer shows rather than raw output for
+        // ffmpeg to nearest-scale. Supersampled positions, blended cycling, a
+        // pixel-art scaler and the CRT filter. All of them are additions or
+        // deviations and none is on for `lapse`, which is measurement.
+        const int present = argc > 8 ? std::atoi(argv[8]) : 1;
+        if (present) {
+            scene.SetSupersample(kSuper);
+            scene.SetBlendCycling(true);
+        }
         const std::uint64_t ms = static_cast<std::uint64_t>(lw::Scene::kFrameMs) * step;
         std::fprintf(stderr,
                      "  clip: t=%u for %llums of scene time, %u frames of %u "
@@ -88,7 +133,12 @@ int main(int argc, char** argv) {
         for (std::uint32_t i = 0; i < frames; ++i) {
             scene.RenderAveragedMs(static_cast<std::uint64_t>(start) * 1000 + i * ms,
                                    ms, samples, rgb.data());
-            if (fwrite(rgb.data(), 1, rgb.size(), stdout) != rgb.size()) return 1;
+            if (present) {
+                if (fwrite(present_frame(rgb.data()), 1, out.size(), stdout) != out.size())
+                    return 1;
+            } else if (fwrite(rgb.data(), 1, rgb.size(), stdout) != rgb.size()) {
+                return 1;
+            }
         }
     }
     return 0;

@@ -147,7 +147,24 @@ int Progress(std::uint32_t a, std::uint32_t t, std::uint32_t b);
 // stopped at something later. March, April, August and October each store a few
 // half a day out of place; sorting them on load hands those keys back and moves
 // the palette for 3.3% of March, 1.5% of August and 1.2% of October.
+// `stepAtKey` is a DEVIATION from the binary, and the only one in the engine
+// layer. It changes the walk's test from "at or after `t`" to "strictly after",
+// which matters in exactly one situation: several keys sharing a time.
+//
+// There, the engine spends the whole of that second on the *first* key of the
+// group -- the one that ends the outgoing ramp -- and only steps to the last one
+// the second after. September's ocean rain storm is the case that shows it. The
+// file steps 9032 -> 9034 at t=399600 and spawns the rain sheet at the same
+// second, and 9032 holds indices 167..191, which is what bitmap 9001 paints the
+// rain in, as pure white: the placeholder the art uses for "this effect is not
+// running". So the first sixteen frames of the storm are hard white streaks.
+//
+// With `stepAtKey` the group's last key is in force from the named second, which
+// is plainly what the author meant by writing two keys at one time. Where a time
+// carries only one key the two agree exactly: the engine takes it as `next` with
+// a mix of 1000, this takes it as `prev` with a mix of 0, and both resolve to
+// that key's palette.
 bool BracketColorKeys(const std::vector<ColorKey>& keys, std::uint32_t t,
-                      std::size_t& prev, std::size_t& next);
+                      std::size_t& prev, std::size_t& next, bool stepAtKey = false);
 
 }  // namespace lw
