@@ -9,9 +9,9 @@
 namespace lw {
 namespace {
 
-// The beam spot, as a fraction of one original pixel. Small on purpose: the
-// point is to take the hard edge off the upscale, not to blur the image back
-// into the mush that made anyone want a pixel-art scaler in the first place.
+// The beam spot, as a fraction of one original pixel. Kept small: it is here to
+// take the hard edge off the upscale, and anything wider blurs the image back
+// into the mush a pixel-art scaler exists to avoid.
 constexpr float kBeamSigma = 0.30f;
 
 constexpr float kBloom = 0.5f;
@@ -58,8 +58,8 @@ inline std::uint8_t Encode(float v) {
     return Srgb().encode[static_cast<int>(Clamp01(v) * kEncodeSteps + 0.5f)];
 }
 
-// A separable Gaussian, not the box blur this file used to run: a box kernel is
-// square, so every highlight bloomed into a rectangle.
+// A separable Gaussian. A box kernel is square, so a highlight blooms into a
+// rectangle under one.
 std::vector<float> Kernel(float sigma, int radius) {
     std::vector<float> k(static_cast<std::size_t>(radius) + 1);
     float sum = 0.0f;
@@ -168,11 +168,11 @@ void CrtApply(std::uint32_t* pixels, int w, int h, int upscale,
     // lifts and goes milky.
     //
     // So the knee tracks the frame's own mean, and the highlight term is
-    // renormalised above it so the brightest things still bloom at full strength
-    // rather than being scaled down along with the midtones. It is eye
-    // adaptation without the lag. The multiplier is deliberately gentle: a
-    // daylit snow scene genuinely does look better for the bloom softening it,
-    // and a knee aggressive enough to flatten midday flattens that too.
+    // renormalised above it, letting the brightest things bloom at full strength
+    // instead of being scaled down along with the midtones. It is eye
+    // adaptation without the lag. The multiplier stays gentle: a daylit snow
+    // scene looks better for the bloom softening it, and a knee aggressive
+    // enough to flatten midday flattens that too.
     float meanLuma = 0.0f;
     for (std::size_t i = 0; i < n; ++i)
         meanLuma += 0.2126f * lin[i * 3] + 0.7152f * lin[i * 3 + 1] +
@@ -233,7 +233,7 @@ void CrtApply(std::uint32_t* pixels, int w, int h, int upscale,
     }
 
     // The beam spot, at the resolution the image is actually shown at. Sized
-    // from the upscale so it stays the same fraction of an original pixel: the
+    // from the upscale, holding it to the same fraction of an original pixel: the
     // hard edge goes, the block does not.
     const float sigma = kBeamSigma * upscale;
     const int radius = std::max(1, static_cast<int>(std::ceil(sigma * 2.5f)));

@@ -1,10 +1,10 @@
-// Coverage: does every event kind in every month actually reach the screen?
+// Coverage: does every event kind in every month reach the screen?
 //
 // The almanac fixture checks the moments the file advertises. This checks the
-// rest: for each kind a month's section 6 carries, it samples a few events and
-// walks a window around each at the engine's frame rate. A kind that never
-// composes anywhere is an effect the port is dropping, which is the defect that
-// has cost this project the most passes and the one nothing else catches.
+// rest. For each kind a month's section 6 carries events of, it samples a few
+// and walks a window around each at the engine's frame rate. A kind that never
+// composes anywhere is an effect the port is dropping, and this is the only
+// fixture that catches it.
 #include <cstdio>
 #include <cstdlib>
 #include <map>

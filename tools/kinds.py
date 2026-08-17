@@ -2,8 +2,8 @@
 """Extract each month's event-kind dispatch from cXxx::vf8.
 
 Every month's vf8 calls cArtEvent::Kind (seg23:0795) and then switches on the
-result. Borland 4.5 emits one of three shapes depending on how many and how
-spread out the kinds are, and all three appear here:
+result. Borland 4.5 emits one of three shapes, picked from the count and the
+spread of the kinds. All three appear here:
 
   sparse table   mov cx, <count> ; mov bx, <table> ; mov ax, cs:[bx] ; ...
                  jmp cs:[bx + count*2]
@@ -20,7 +20,7 @@ spread out the kinds are, and all three appear here:
 Each arm constructs exactly one effect object. The last
 `mov word ptr es:[bx+2], imm16` in the arm is that object's most-derived vtable;
 an object's stored vptr points at slot 0, which is the descriptor address plus
-eight, so the class is the recovered table's entry for `imm16 - 8`.
+eight, putting the class at the recovered table's entry for `imm16 - 8`.
 
 Every arm then hands the new object to one routine, and that call is where the
 month's constants live: the class supplies the mechanism, the arm supplies the
@@ -31,7 +31,7 @@ numbers. The shape is always
     lcall <class routine>            or  lcall [bx + 0xc], virtual slot 3
 
 immediately after the arm's cGraphic::Attach. Arms that share a tail set their
-arguments up and jump to another arm's call instead of emitting their own, so
+arguments up and jump to another arm's call instead of emitting a call, so
 the walk follows the closing jmp. Only `[bp+0x0E]` is 32 bits: cMonth::PumpEvents
 (seg15:198F, the call at 0x1AC4) passes the scene clock as vf8's third argument
 and every arm forwards it as a pair of pushes.
@@ -59,7 +59,7 @@ VPTR_STORE = b'\x26\xc7\x47\x02'
 MD = Cs(CS_ARCH_X86, CS_MODE_16)
 
 # The frames vf8 works from. `bp + 6` is the month, `bp + 0xa` the cArtEvent and
-# `bp + 0xe` the scene clock; anything below bp is the arm's own temporaries,
+# `bp + 0xe` the scene clock; anything below bp is the arm's temporaries,
 # where the new object's far pointer lives.
 FRAME = {6: 'month', 0xA: 'ev'}
 NOW = ('param', 0x0E)
@@ -104,7 +104,7 @@ def call_target(ins, rel, names, methods):
 
 
 def call_args(seq):
-    """A pushed sequence as a C argument list, the object's own pointer dropped.
+    """A pushed sequence as a C argument list, with the object pointer dropped.
 
     Pushes run right to left, so the last two are the far `this` and the rest
     read backwards. The scene clock is the only 32-bit argument."""
@@ -125,7 +125,7 @@ def call_args(seq):
 def arm_load(b, rel, lo, hi, names, methods):
     """(routine, args) for the one call an arm hands its new object to.
 
-    Walks from the top of the arm so the setup calls clear the pushes they
+    Walks from the top of the arm, letting the setup calls clear the pushes they
     consume, and follows the closing jmp for the arms that share a tail."""
     off, limit, hops = lo, hi, 0
     seq, base = [], None
@@ -160,15 +160,15 @@ def arm_load(b, rel, lo, hi, names, methods):
 
 
 SLOT_STORE = b'\x26\x89\x47'          # mov word ptr es:[bx + disp8], ax
-SLOT_STORE16 = b'\x26\x89\x87'        # ... + disp16, which is what 0x80 and up need
+SLOT_STORE16 = b'\x26\x89\x87'        # ... + disp16, as 0x80 and up need
 
 
 def arm_slot(b, lo, hi):
     """The cMonth field the arm parks its new object in.
 
     Every arm ends by storing the far pointer it just built into one of the
-    month's own slots, `mov es:[bx+N+2], dx` then `mov es:[bx+N], ax`. cMonth
-    itself is 116 bytes, so a subclass slot is always at 0x74 or above, and the
+    month's slots, `mov es:[bx+N+2], dx` then `mov es:[bx+N], ax`. cMonth
+    itself is 116 bytes, putting every subclass slot at 0x74 or above, and the
     low word of the pair is the smallest such offset in the arm. That slot is
     the month's whole notion of what is on screen: an arm overwrites it, so a
     second event of the same kind replaces the first rather than joining it.
@@ -183,7 +183,7 @@ SLOT_PUSH16 = b'\x26\xff\xb7'          # ... + disp16
 def _lowest_field(b, lo, hi, forms):
     """Smallest cMonth field offset touched by one of `forms` in [lo, hi).
 
-    A disp8 is signed, so a field at 0x80 or above is emitted as a disp16. The
+    A disp8 is signed, and a field at 0x80 or above is emitted as a disp16. The
     first cut of this only decoded the disp8 form and so found two slots a month
     instead of eight.
     """
@@ -204,8 +204,8 @@ def _lowest_field(b, lo, hi, forms):
 def arm_list_slot(b, rel, lo, hi, names):
     """The month field a list-holding arm appends into.
 
-    Those arms never store the object in a field of their own: they hand it to
-    one of the month's cLists, so the field is the one pushed last before that
+    Those arms store the object in no field at all: they hand it to
+    one of the month's cLists, making the field the one pushed last before that
     cList::Append. Taking the lowest field pushed anywhere in the arm reads the
     tail that the highest-numbered arm shares with the rest of the switch,
     which is how March's storm clouds and February's kind 44 both landed in
@@ -230,8 +230,8 @@ def draw_order(b, lo, hi):
 
     vf6 is a flat hand-written sequence of null-checked draws, not a loop over a
     container, so the order the fields appear in is the z-order: the last one
-    drawn is the one on top. Nothing else in the port knows this, and drawing in
-    event order instead composites in an order the engine never used.
+    drawn is the one on top. This sequence is the only record of that order, and
+    event order composites differently from anything the engine did.
 
     A slot is a far pointer, so vf6 touches both its halves; the caller keeps
     only the offsets that are slots some arm writes, which drops the high
@@ -264,7 +264,7 @@ def month_stencil(b, lo, hi):
     """The section 0 id the month's vf7 loads into cMonth+0x44.
 
     Ten months load `month*1000 + 2`, the sky stencil that cCloud, cStars,
-    cMoon and cTMOver mask against. June loads 6105, one of cFairy's own
+    cMoon and cTMOver mask against. June loads 6105, one of cFairy's
     stage stencils, because June has no sky effects and cFairy reuses the
     field. April and May load nothing at all, so their +0x44 stays the empty
     image cMonth::CreateMembers built and nothing is masked.
@@ -348,9 +348,9 @@ def arg_str(arg):
 def placement(routine, args):
     """The cTOver::Load shape, kept separate because tests cross-check it.
 
-    The call is Load(id, mode), so the mode is the second argument and the
-    first says where the id came from. cTMOver overrides slot 3 with the same
-    signature; every other routine passes its own arguments and mode stays 0.
+    The call is Load(id, mode), so the mode is the second argument and the first
+    gives the id's source. cTMOver overrides slot 3 with the same signature;
+    every other routine passes its own arguments and mode stays 0.
     """
     if routine not in ('cTOver::Load', 'cTMOver::Load') \
             or len(args) < 2 or args[1][0] != 'imm':

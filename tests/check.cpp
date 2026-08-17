@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "lw/almanac.hpp"
 #include "lw/classmap.hpp"
 #include "lw/container.hpp"
 #include "lw/error.hpp"
@@ -318,10 +319,37 @@ static void DumpClassTable() {
     }
 }
 
-// Run only when a .ART is named on the command line. The format claims above
+// Run only when an .ART is named on the command line. The format claims above
 // are about a file, so they are checked against one: that section 3 is consumed
 // to the byte by the reader at seg18:1673, that every id it names resolves, and
 // that the cycling schedule resolves the same way.
+// Section 9's three forms: an instant, a spaced or unspaced range, and the one
+// entry that gives a length in parentheses instead of an end.
+static void TestAlmanac() {
+    const char text[] =
+        "October Time Travel Tips:\r\r"
+        "October 1, 2:50am-3:20am\rGhosts May Happen\r\r"
+        "October 31, 7:59pm - 8:20pm\rIt's Halloween!\r\r"
+        "October 31, 8am\rFall in Bloom\r";
+    const auto oct = ParseAlmanac(reinterpret_cast<const std::uint8_t*>(text),
+                                  sizeof(text) - 1, 10);
+    Check(oct.size() == 3, "the heading is not read as a moment");
+    if (oct.size() != 3) return;
+    Check(oct[0].start == 2 * 3600 + 50 * 60 && oct[0].end == 3 * 3600 + 20 * 60,
+          "an unspaced range parses both ends");
+    Check(oct[1].start == 30u * 86400 + 19 * 3600 + 59 * 60 &&
+              oct[1].Length() == 21 * 60,
+          "a spaced pm range lands on the right day");
+    Check(oct[2].Length() == 0, "a single time is an instant");
+    Check(oct[1].title == "It's Halloween!", "the title is the following line");
+
+    const char may[] = "May 16, 10pm (13 min.)\rNight Watchman Makes His Rounds\r";
+    const auto m = ParseAlmanac(reinterpret_cast<const std::uint8_t*>(may),
+                                sizeof(may) - 1, 5);
+    Check(m.size() == 1 && m[0].Length() == 13 * 60,
+          "a parenthesised length is an end time");
+}
+
 static void TestAgainstArt(const char* path) {
     cFile file;
     file.Init();
@@ -338,6 +366,7 @@ static void TestAgainstArt(const char* path) {
     }
 
     int months = 0;
+    std::size_t almanac = 0;
     for (int m = 1; m <= 12; ++m) {
         const std::uint16_t id = static_cast<std::uint16_t>(m * 1000);
         const ArtRecord* rec = art.Find(3, id);
@@ -385,8 +414,8 @@ static void TestAgainstArt(const char* path) {
             Check(handled, "every event kind has a vf8 arm");
             Check(reached, "every vf8 arm but December's unused moon is reached");
 
-            // Events are stored in time order, which is what lets
-            // cMonth::PumpEvents stop at the first one that has not started.
+            // Events are stored in time order, so cMonth::PumpEvents can stop
+            // at the first one that has not started.
             bool ordered = true;
             for (std::size_t i = 1; i < evs.size(); ++i)
                 if (evs[i].time < evs[i - 1].time) ordered = false;
@@ -403,8 +432,23 @@ static void TestAgainstArt(const char* path) {
                 if (!art.Find(2, e.set)) sets = false;
             Check(sets, "every section 7 set id resolves in section 2");
         }
+
+        if (const ArtRecord* arec = art.Find(9, AlmanacTextId(m))) {
+            const auto ab = art.Load(*arec);
+            const auto tips = ParseAlmanac(ab.data(), ab.size(), m);
+            Check(!tips.empty(), "every month's section 9 names a moment");
+            bool sane = true;
+            for (const AlmanacMoment& t : tips) {
+                if (t.title.empty() || t.end < t.start) sane = false;
+                if (t.start >= 31u * 86400u) sane = false;
+            }
+            Check(sane, "almanac moments are titled and land inside the month");
+            almanac += tips.size();
+        }
     }
     Check(months == 12, "twelve months carry a palette timeline");
+    // The count tools/almanac.py reads out of the same records.
+    Check(almanac == 45, "section 9 names forty-five moments across the year");
 }
 
 int main(int argc, char** argv) {
@@ -421,6 +465,7 @@ int main(int argc, char** argv) {
     TestCycleEvents();
     TestLiveCount();
     TestClassCoverage();
+    TestAlmanac();
     if (argc > 1) TestAgainstArt(argv[1]);
 
     if (g_fail == 0) std::printf("all checks passed\n");

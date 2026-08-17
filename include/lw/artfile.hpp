@@ -40,8 +40,8 @@ public:
     void Construct() override;
 
     // seg24:0258. Reads the header, then every section directory into its own
-    // blob. Throws lw::Error on a bad magic or an unsupported major version;
-    // the original also put up a message box first.
+    // blob. Throws lw::Error when the first four bytes do not read "Day!" or the
+    // major version is not 4; the original also put up a message box first.
     void Open(cStream* stream);
 
     std::uint16_t Scenes() const { return scenes_; }
@@ -50,7 +50,7 @@ public:
     int Count(int section) const;
     const std::vector<ArtRecord>& Section(int section) const;
 
-    // Linear search by id, which is what the engine's by-id lookups do.
+    // Linear search by id, as the engine's by-id lookups do.
     const ArtRecord* Find(int section, std::uint16_t id) const;
 
     // Reads a record's payload through the stream.

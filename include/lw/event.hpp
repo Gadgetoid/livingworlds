@@ -47,17 +47,16 @@ struct ArtEvent {
     // cGraphic::Attach at seg10:15C5 stores `time + arg` as the effect's
     // expiry, and every effect's Update compares it against the scene clock as
     // a signed long: cTOver::Update (seg22:0623) stays alive while
-    // `expiry >= now`. The sum is deliberately not clamped, so an event whose
-    // arg is negative expires before it starts and never runs.
+    // `expiry >= now`. Nothing clamps the sum, so an event with a negative arg
+    // expires before it starts and never runs.
     std::int32_t End() const {
         return static_cast<std::int32_t>(time) + arg;
     }
 
     // cMonth::PumpEvents at seg15:198F, the guard at 0x1A76. An event with a
     // duration spawns while it is still inside it; an instantaneous event
-    // (arg == 0) spawns only if the pump reaches it within twenty seconds,
-    // which is what stops a scene joined mid-timeline from firing every past
-    // flash at once.
+    // (arg == 0) spawns only if the pump reaches it within twenty seconds. That
+    // is what stops a scene joined mid-timeline firing every past flash at once.
     static constexpr std::int32_t kCatchUp = 20;
 
     bool LiveAt(std::uint32_t now) const {
@@ -155,9 +154,9 @@ int Progress(std::uint32_t a, std::uint32_t t, std::uint32_t b);
 // group -- the one that ends the outgoing ramp -- and only steps to the last one
 // the second after. September's ocean rain storm is the case that shows it. The
 // file steps 9032 -> 9034 at t=399600 and spawns the rain sheet at the same
-// second, and 9032 holds indices 167..191, which is what bitmap 9001 paints the
-// rain in, as pure white: the placeholder the art uses for "this effect is not
-// running". So the first sixteen frames of the storm are hard white streaks.
+// second. 9032 holds indices 167..191 as pure white, and bitmap 9001 paints the
+// rain in exactly those indices. White is the art's stand-in for "this effect is
+// not running", so the first sixteen frames of the storm are hard white streaks.
 //
 // With `stepAtKey` the group's last key is in force from the named second, which
 // is plainly what the author meant by writing two keys at one time. Where a time

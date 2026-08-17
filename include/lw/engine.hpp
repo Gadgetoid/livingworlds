@@ -5,8 +5,8 @@
 // the storage recovered from their Init, the sub-objects they own, their size
 // as the binary declares it, and the address of every virtual slot.
 //
-// A generated class deliberately has no methods. Where behaviour has not been
-// transcribed, the header says so by having nothing to call.
+// A generated class carries no methods. Where behaviour has not been
+// transcribed there is nothing here to call, and that absence is the record.
 #pragma once
 
 #include <cstddef>

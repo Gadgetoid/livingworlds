@@ -8,9 +8,9 @@ Slot 1 (Construct) allocates the owned sub-objects: an `operator new` of a known
 size followed by the vtable-write chain of the class being built, then a store
 of the resulting far pointer into a field. That names pointer members.
 
-What Init does not touch is not a gap in the class, it is a field the
-constructor sets from an argument instead. Those are reported as unknown so the
-coverage figure stays honest.
+A field Init does not touch is one the constructor sets from an argument, not a
+gap in the class. Those are reported as unknown, so the coverage figure counts
+only what was read.
 """
 import json, re, struct, sys
 import nedis as D

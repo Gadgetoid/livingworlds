@@ -42,7 +42,7 @@ public:
     }
 
     // seg5:1B89. Signed 32-bit throughout, and rand() is at most 0x7FFF, so the
-    // product cannot overflow for any count this file holds.
+    // product cannot overflow for any point count in the file.
     int Below(int n) {
         if (n <= 0) return 0;
         return static_cast<int>(static_cast<std::int32_t>(Next()) * n / 0x8000);

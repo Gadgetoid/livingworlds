@@ -47,7 +47,7 @@ bool Scene::PointFor(std::uint16_t id, std::int16_t& x, std::int16_t& y) {
     return true;
 }
 
-// A 1bpp full-scene stencil, the shape cMonth+0x44 always holds.
+// A 1bpp full-scene stencil, the shape cMonth+0x44 always holds a mask in.
 cImage Scene::StencilFor(std::uint16_t id) {
     cImage m;
     m.Init();
@@ -86,15 +86,15 @@ std::vector<std::pair<std::int16_t, std::int16_t>> Scene::PathFor(std::uint16_t 
 //
 // Twenty of the twenty-two cTOver-family arms pass mode 1; April's kind 2
 // passes 2 and March's kind 42, the only cTMOver, passes 3. Every arm in every
-// month resolves to a class with its own rule below, so the tail of Place is
+// month resolves to a class with a rule of its own below, so the tail of Place is
 // not reached: instrumenting it over artcover's whole sweep produces no hits.
 // The nth argument of an arm's constructing call, when it is a literal.
 // tools/kinds.py lifts these straight out of the month's vf8, so a constant
-// here comes from the binary rather than from a reader's notes.
-// The nth argument counts commas, not numbers. Counting numbers instead reads
-// `cTDiss::Spawn(ev+0x0E, now, 5, 3)` as if its first argument were 5, which is
-// the ramp length in minutes, and every full-scene weather sheet then tried to
-// load bitmap 5 and was dropped for having no image.
+// here comes from the binary, not from a reader's notes.
+// The nth argument counts commas, not numbers. Count numbers and
+// `cTDiss::Spawn(ev+0x0E, now, 5, 3)` reads as if its first argument were 5.
+// That is the ramp length in minutes, so every full-scene weather sheet asks for
+// bitmap 5, finds no image, and never draws.
 static int KindArg(const char* args, int n) {
     if (!args) return -1;
     const char* p = args;
@@ -110,8 +110,8 @@ static int KindArg(const char* args, int n) {
 // The band offset each firework lights at, from the twelve-way compare chain
 // in cFirewrk::Load (seg10:136E). It stores the offset at +0x2E and
 // cFirewrk::Step (seg10:1454) compares the band's rotation against it where
-// cCycOver::Step compares against zero, so the sprites of one burst come up in
-// this order rather than together. Every other class in the family keeps the
+// cCycOver::Step compares against zero. The sprites of one burst therefore come
+// up in this order, never together. Every other class in the family keeps the
 // base class's zero.
 static int FireworkTrigger(std::uint16_t obj) {
     switch (obj) {
@@ -127,12 +127,12 @@ static int FireworkTrigger(std::uint16_t obj) {
     }
 }
 
-// cFairy::Load (seg9:0028) is a four-way jump table on the object's own phase at
+// cFairy::Load (seg9:0028) is a four-way jump table on the object's phase at
 // +0x46, one step per call, with the table at cs:0x3D8 naming 0x004D, 0x02A3,
 // 0x02CE and 0x0343. Phase 0 is the one that matters here: it switches on the
 // spawning event's object and loads a stage stencil into the month's +0x44.
 // Which family it picks comes from the mode cFairy::Spawn was given, 5 for June
-// and 7 for April. Object 308 in April instead clears the object's own +0x3E so
+// and 7 for April. Object 308 in April instead clears the object's +0x3E so
 // nothing is masked at all, and 309 and 310 set +0x48 and animate.
 static std::uint16_t FairyStencil(std::uint16_t obj, int mode) {
     const bool june = mode == 5;
@@ -152,10 +152,10 @@ static std::uint16_t FairyStencil(std::uint16_t obj, int mode) {
 // The moving half of the same thing. cFairy::Move (seg9:03E0) quantises a stage
 // index off the event's progress, `p * mode / 1001`, and each new stage loads
 // another backdrop into the month's +0x44: forward for object 309 and backward
-// for 310. So the lights come up a region at a time over the event rather than
-// in one step, which is the whole mechanism these two objects exist for.
+// for 310. So the lights come up a region at a time over the event, never in one
+// step, and staging that is the mechanism these two objects exist for.
 //
-// The ends differ by month, and it is the mode that decides, not the direction:
+// The ends differ by month, and the mode selects the arm, not the direction:
 // April's last forward stage and its first backward stage clear +0x3E instead
 // (seg9:05E0), so nothing is masked; June, whose mode is 5, takes the normal
 // arm at both ends. Returns 0 for the unmasked case.
@@ -172,7 +172,7 @@ static std::uint16_t FairyStageStencil(std::uint16_t obj, int mode, int stage) {
 // cFairy::Load phase 3 (seg9:0343) records the ramp in engine ticks: it stores
 // 60 * (event.time - now) and adds 60 * event.arg for the far end, and
 // cFairy::Move measures against EngineTick, which runs at 62.5 a second and not
-// 60. So the ramp finishes at 0.96 of the event's own span and holds there. The
+// 60. So the ramp finishes at 0.96 of the event's span and holds there. The
 // 60 is the author's round number, not a derived one.
 static constexpr std::uint64_t kFairyRampMsPerSecond = 960;
 
@@ -206,12 +206,12 @@ void Scene::Place(Overlay& o, const ArtEvent& e, int month) {
 
     // cTOver::Load(id, mode) at seg22:0294 takes the bitmap from `id` through
     // cArtFile::LoadImage and, for mode 1, the section 8 point from that same
-    // `id`. Nine of the arms pass it as a literal rather than the event's obj,
+    // `id`. Nine of the arms pass it as a literal, not the event's obj,
     // and every event reaching one of those arms carries obj 0xFFFF, so
-    // resolving the bitmap from the event dropped all of them: February's
-    // aurora is kinds 32 and 43, bitmaps 2010 and 2015, and the same shape
-    // covers January's 1021, May's 5048 and 5049, September's 9062, November's
-    // 11003 and December's 12090 and 12091.
+    // resolving the bitmap from the event drops all of them. February's aurora
+    // is kinds 32 and 43, bitmaps 2010 and 2015. The same shape covers January's
+    // 1021, May's 5048 and 5049, September's 9062, November's 11003 and
+    // December's 12090 and 12091.
     std::uint16_t placeId = e.obj;
     if (std::strcmp(placedBy, "imm") == 0) {
         const int literal = KindArg(args, 0);
@@ -222,14 +222,14 @@ void Scene::Place(Overlay& o, const ArtEvent& e, int month) {
     }
 
     // cTMOver::Load (seg21:1BE7) is cTOver::Load followed by BuildMask, and
-    // cTMOver::Draw combines that mask with the month's own stencil at +0x44
+    // cTMOver::Draw combines that mask with the month's stencil at +0x44
     // before blitting (seg21:1C9B). Plain cTOver::Draw takes no stencil at all.
     if (std::strcmp(effect, "cTMOver") == 0) o.sky = true;
 
     // cCloud::Load (seg7:04C4) does not look the param up anywhere: it calls
     // cPoint::Set(pt, 0, event->param) and centres its rectangle on that, so
-    // the param is the y. It then shifts the rectangle left by its own width
-    // and records the sweep as width(cloud) + width(scene), the whole crossing.
+    // the param is the y. It then shifts the rectangle left by the cloud's width
+    // and records the sweep as width(cloud) + width(scene), edge to edge.
     // cCloud::Move (seg7:0711) walks it:
     //
     //     x = startX + travel * Progress(event.time, now, expiry) / 1000
@@ -247,15 +247,15 @@ void Scene::Place(Overlay& o, const ArtEvent& e, int month) {
     }
 
     // cStars::Load (seg20:0776) takes the star bitmap as a literal from the
-    // month's arm rather than from the event: 154 for the kind 5 arms and 158
+    // month's arm, not from the event: 154 for the kind 5 arms and 158
     // for the kind 31 ones. It allocates a scratch the size of the month's
     // backdrop, then offsets the source rectangle into the star bitmap by
     //
     //     dx = SceneDayOfMonth * 295 / 31    dy = SceneMonth * 26 / 12
     //
-    // through cRect::Offset (seg18:1BF8), so the constellations drift across a
-    // month and down across a year. Composing the window at the origin is the
-    // same as drawing the whole star bitmap at (-dx, -dy) and clipping.
+    // through cRect::Offset (seg18:1BF8). The constellations therefore drift
+    // across a month and down across a year. Composing the window at the origin
+    // is the same as drawing the star bitmap at (-dx, -dy) and clipping.
     if (std::strcmp(effect, "cStars") == 0) {
         o.stars = true;
         o.sky = true;
@@ -269,35 +269,33 @@ void Scene::Place(Overlay& o, const ArtEvent& e, int month) {
     // opens the section 4 record named by the arm's third argument, reads the
     // count and picks a point with RandomBelow (seg5:1AE0).
     //
-    // That is not irreproducible, which this file used to claim. RandomBelowImpl
-    // is `rand() * n / 0x8000` and rtl_rand (seg1:1197) is the Borland LCG,
-    // `seed = seed * 0x015A4E35 + 1` returning `(seed >> 16) & 0x7FFF`, with the
-    // seed at DS:0x8DD0 initialised to 1 in the image and srand never called. So
-    // the sequence is fixed and known.
+    // The sequence is fixed and known. RandomBelowImpl is `rand() * n / 0x8000`,
+    // and rtl_rand (seg1:1197) is the Borland LCG: `seed = seed * 0x015A4E35 + 1`
+    // returning `(seed >> 16) & 0x7FFF`. The seed at DS:0x8DD0 is 1 in the image
+    // and srand is never called.
     //
-    // What is not available is the position in it. Every draw of every cSStar
+    // The position in that sequence is another matter. Every draw of every cSStar
     // consumes one value, so the index at a given moment is a function of how
     // many objects have drawn since the scene opened, which is the frame loop
     // this file does not run. Composing at an arbitrary t means picking up the
     // sequence at an unknown offset, so this takes one point per event from a
     // fixed mix instead: the distribution is the list's, the sequence is not the
     // engine's.
-    // cSStar::Spawn (seg20:027B) is Spawn(base, frames, list, key): the sprite
-    // ids are base to base + frames - 1, and the count is the month's, not a
-    // constant. This file used to take a fixed base + 6 to base + 10, which
-    // names records that mostly do not exist: February authors 2150 to 2155
-    // and the fixed window asked for 2156 to 2160, so February's twinkles have
-    // never once been drawn.
+    // cSStar::Spawn (seg20:027B) is Spawn(base, frames, list, key). The sprite ids
+    // run base to base + frames - 1, and `frames` is the month's argument.
+    // A fixed window names records that mostly do not exist: February authors
+    // 2150 to 2155, so a window of base + 6 to base + 10 asks for 2156 to 2160
+    // and draws no twinkles at all.
     //
     // cSStar::Load (seg20:02FB) picks the point with LoadRandomPoint from the
     // list, every time it runs, and cSStar::Step (seg20:05B0) runs it again on
     // each completed revolution of the band: the sprite steps to the next id at
-    // a new random point. An event with a positive arg plays the whole ramp
+    // a new random point. An event with a positive arg plays the ramp end to end
     // that way and Spawn records the expiry at +0x36; one with no arg shows a
     // single random frame, chosen by RandomBelow(frames), for one revolution.
     //
     // Both draws come out of the run's shared sequence, so DrawRandomPoints
-    // fills them at seek time rather than here.
+    // fills them at seek time, not here.
     if (std::strcmp(effect, "cSStar") == 0) {
         const int base = KindArg(args, 0);
         const int count = KindArg(args, 1);
@@ -313,9 +311,9 @@ void Scene::Place(Overlay& o, const ArtEvent& e, int month) {
         const int list = KindArg(args, 2);
         if (list >= 0) o.path = PathFor(static_cast<std::uint16_t>(list));
         if (o.path.empty()) return;
-        // Load divides the event's own span by one less than the frame count
+        // Load divides the event's span by one less than the frame count
         // and steps a next-frame time by it, so the ramp is spread across the
-        // whole event rather than run off consecutive revolutions.
+        // event end to end, so it never runs off consecutive revolutions.
         const std::uint32_t span = o.Span();
         if (span > 0 && o.frames.size() > 1)
             o.sstarStep = span / static_cast<std::uint32_t>(o.frames.size() - 1);
@@ -323,23 +321,23 @@ void Scene::Place(Overlay& o, const ArtEvent& e, int month) {
         return;
     }
 
-    // cTDiss::Spawn(id, now, minutes, mode) carries its own placement mode as
+    // cTDiss::Spawn(id, now, minutes, mode) carries a placement mode of its own as
     // its fourth argument, on a different numbering from cTOver::Load's:
     //
     //   1  section 8 point at the id the arm passes
     //   2  section 4 point list at the event's param
     //   3  the origin, (0,0)
     //
-    // Mode 3 is how a whole-scene weather overlay is placed, and it is most of
-    // what this class does: January's kind 9 is a 345x454 snow sheet at (0,0),
-    // and with no rule for cTDiss at all the port dropped every one of them.
-    // That is why the snow and rain moments rendered as bare backdrops.
+    // Mode 3 places a whole-scene weather overlay, and twenty of the twenty-five
+    // cTDiss arms in kinds.hpp pass it; the other five pass 1. January's kind 9
+    // is a 345x454 snow sheet at (0,0). Without a rule for cTDiss the snow and
+    // rain moments render as bare backdrops.
     //
     // The dissolve those names imply never runs. cTDiss::Spawn computes the
     // ramp bounds from `minutes` and then overwrites both with the event's time
     // and expiry four instructions later, to the same ES:BX, so the phase is 3
-    // for the whole life and cTDiss::Step returns at its first line. Drawing it
-    // opaque for its lifetime is what the binary does.
+    // for its whole life and cTDiss::Step returns at its first line, so drawing
+    // it opaque throughout matches the binary.
     if (std::strcmp(effect, "cTDiss") == 0) {
         // A literal id names the sheet; otherwise the arm passes the event's
         // own obj, which is already loaded.
@@ -389,7 +387,7 @@ void Scene::Place(Overlay& o, const ArtEvent& e, int month) {
     // rect from +0x20 instead of +0x18. cTMOver is already drawn sky-clipped
     // here and looks right, so the family that inherits this Draw is too. Both
     // have a mask to combine: cCycOver::Build fills +0x28 through BuildMask at
-    // seg7:10CB, and cSStar::Load does its own at seg20:0442.
+    // seg7:10CB, and cSStar::Load does a separate one at seg20:0442.
     //
     // cCycNM is the exception and the one that made this look ambiguous. It
     // overrides Draw (seg7:0D14) with a single DrawMasked and no stencil at all,
@@ -401,12 +399,11 @@ void Scene::Place(Overlay& o, const ArtEvent& e, int month) {
     } else if (std::strcmp(effect, "cCycNM") == 0)
         o.bandKey = KindArg(args, 2);
 
-    // Modes 1 and 2 finish with cRect::Offset, so the point is the sprite's
-    // top left. Mode 3 finishes with cRect::CentreOnPoint and takes its point
-    // from cArtFile::LoadRandomPointInto rather than walking the list: the
-    // sprite lands on one point of the list and stays there. March's kind 42 is
-    // the only arm that passes 3, and this file used to walk it end to end,
-    // which is a movement the class does not have.
+    // Modes 1 and 2 finish with cRect::Offset, which makes the point the
+    // sprite's top left. Mode 3 finishes with cRect::CentreOnPoint and takes it
+    // from cArtFile::LoadRandomPointInto: the sprite lands on one point of the
+    // list and stays there. It does not walk. March's kind 42 is the only arm
+    // that passes 3.
     if (mode == 1) {
         o.placed = PointFor(placeId, o.x, o.y);
         return;
@@ -436,18 +433,18 @@ void Scene::Place(Overlay& o, const ArtEvent& e, int month) {
     if (std::strcmp(effect, "cFireFly") == 0) {
         // cFireFly::Load(colour, width, height, ticks). The colour goes to +0x28
         // and is handed to FillImageRect, which never reads it: seg3:0000 uses
-        // only the surface and the rect, and fills with a fixed
+        // only the surface and the rect, filling with a fixed
         // CreateSolidBrush(0x00FF0000), a pure blue COLORREF. So the four
-        // authored values -- 136, 152, 190 and 232 -- are dead, and this file
-        // read them for one pass because they look like the colours an artist
+        // authored values -- 136, 152, 190 and 232 -- are dead. This file read
+        // them for one pass because they look like the colours an artist
         // would have chosen.
         //
         // Where a pure-blue brush lands is not left to chance either. Index 241
         // is (0,0,212) in all 742 palettes in the file and index 240 is
         // (70,0,165) in all of them, where index 200 takes 200 different values:
         // the top of the palette is a fixed block, and 241 is the slot a
-        // hard-coded RGB(0,0,255) matches. Compose does the match rather than
-        // naming 241, because the match is what the engine does.
+        // hard-coded RGB(0,0,255) matches. Compose matches on the colour instead
+        // of naming 241, because matching is what seg3:0000 does.
         o.path = PathFor(e.obj);
         o.fireFly = true;
         const int fw = KindArg(args, 1), fh = KindArg(args, 2);
@@ -462,7 +459,7 @@ void Scene::Place(Overlay& o, const ArtEvent& e, int month) {
         // cMovImag::Draw (seg16:15BA) folds the month's +0x44 into the scratch
         // mask before blitting whenever the object's +0x3E is set, and cFairy
         // only clears it for April's object 308. So the fairy's glow is cut to
-        // whichever stage stencil is currently loaded, which is the whole
+        // whichever stage stencil is currently loaded, which is the
         // mechanism of the lights coming up a region at a time.
         if (std::strcmp(effect, "cFairy") == 0) {
             o.sky = true;
@@ -480,7 +477,7 @@ void Scene::Place(Overlay& o, const ArtEvent& e, int month) {
             }
         }
     } else if (PointFor(e.obj, o.x, o.y)) {
-        // cCycOver::Build (seg7:105F) sets the rectangle to the bitmap's own
+        // cCycOver::Build (seg7:105F) sets the rectangle to the bitmap's
         // bounds and then *centres* it on the section 8 point, through
         // cRect::CentreOnPoint (seg25:0023). cCycNM is the one subclass that
         // translates by the point instead, with cRect::Offset.
@@ -540,9 +537,9 @@ bool Scene::Load(cArtFile& art, int month) {
     // cGraphic+0x08 and combine it into the month's scratch mask at +0x48
     // before blitting. Which id the month loads is not month*1000 + 2 for all
     // twelve: tools/kinds.py reads it out of each vf7, and June loads 6105,
-    // one of cFairy's own stage stencils, while April and May load nothing at
+    // one of cFairy's stage stencils, while April and May load nothing at
     // all and so mask nothing.
-    // cMay::vf7 loads its stencil through a shared helper rather than inline,
+    // cMay::vf7 loads its stencil through a shared helper, not inline,
     // so the scan comes back empty for it; month*1000 + 2 is the convention and
     // 5002 is authored, where April's 4002 and June's 6002 are not. Falling
     // back on the record's existence covers May without inventing a mask for
@@ -561,9 +558,9 @@ bool Scene::Load(cArtFile& art, int month) {
             // class at all.
             //
             // The negative records are the previous day's copy of a real event.
-            // July's kind 28 splits 139 negative and 139 zero, and they pair
-            // off exactly: obj 7100 at t=331200 arg -82590 expires at 248610,
-            // and the real one at t=335010 is 248610 plus a day. They are there
+            // July's kind 28 splits 139 negative and 139 zero, pairing off
+            // exactly: obj 7100 at t=331200 arg -82590 expires at 248610, and
+            // the real one at t=335010 is 248610 plus a day. They are there
             // so a scene joined mid-timeline picks up whatever started
             // yesterday and is still running, which is the same comparison.
             //
@@ -582,26 +579,24 @@ bool Scene::Load(cArtFile& art, int month) {
             o.instant = (e.arg == 0);
             o.image = ImageFor(e.obj);
             Place(o, e, month);
-            // An effect with a sprite ramp carries no single bitmap: cFairy's
-            // kind 3 events for objects 309 and 310 name no section 0 record
-            // at all, because the sprite comes from the ramp 300 to 308. The
-            // gate used to require o.image, so June's only fairy event on the
-            // 27th was dropped and that moment rendered as a bare backdrop.
+            // A sprite ramp carries no single bitmap, so the gate cannot demand
+            // one. cFairy's kind 3 events for objects 309 and 310 name no
+            // section 0 record at all: the sprite comes from the ramp 300 to 308.
+            // Demanding an image drops June's only fairy event, on the 27th, and
+            // that moment renders as a bare backdrop.
             //
-            // There used to be a size gate here as well, dropping any sprite
-            // larger than the scene on the grounds that it had no placement rule
-            // and would land across the frame. Every arm has a rule read from
-            // its own Load now, and every blit clips, so the gate had nothing
-            // left to protect against and was costing March its three widest
-            // line-storm sheets: objects 248, 249 and 250, up to 640x126 against
-            // a 345x454 scene, all of them cTMOver centred on a point by
-            // cRect::CentreOnPoint and meant to run off both edges.
+            // Nor can it demand a sprite that fits. Every arm places by a rule
+            // read from its Load, and every blit clips, so a sheet wider than the
+            // scene is authored, not a mistake. March's three widest line-storm
+            // sheets are objects 248, 249 and 250, up to 640x126 against a
+            // 345x454 scene. All three are cTMOver centred by cRect::CentreOnPoint
+            // and meant to run off both edges.
             if (o.placed && (o.fireFly || o.image >= 0 || !o.frames.empty()))
                 overlays_.push_back(o);
         }
-        // The stencil cFairy leaves behind is the month's own +0x44 and nothing
-        // puts it back, so it persists until another fairy event replaces it.
-        // That makes it a timeline rather than a property of any one overlay.
+        // The stencil cFairy leaves behind is the month's +0x44, and nothing puts
+        // it back, so it persists until another fairy event replaces it. That
+        // makes it a timeline, not a property of any one overlay.
         // Only April and June reach this at all.
         const binary::MonthKinds& mk = binary::kMonthKinds[month - 1];
         auto stencilSlot = [this](std::uint16_t id) {
@@ -658,14 +653,14 @@ bool Scene::Load(cArtFile& art, int month) {
                 }
             }
         }
-        // Left in file order, which is what cMonth::PumpEvents (seg15:198F)
-        // walks: it takes one event per simulation frame from its cursor and
+        // Left in file order, because that is the order cMonth::PumpEvents
+        // (seg15:198F) walks: it takes one event per simulation frame and
         // stops at the first later than `now`. Section 6 is monotonic in file
         // order for all twelve months, so a sort could only reorder events that
         // share a time -- and it did, because std::sort is not stable. Those are
         // not rare: 6104 of August's 8432 events share a time with the one
-        // before, and 1745 of July's. Which of them is spawned last decides
-        // which one holds the month's slot, so the file's order is the answer.
+        // before, and 1745 of July's. Whichever spawns last holds the month's
+        // slot, so the file's order settles it.
     }
 
     for (cColorTable* t : {&pal_, &shown_, &tableA_, &tableB_}) {
@@ -682,9 +677,9 @@ bool Scene::Load(cArtFile& art, int month) {
     return true;
 }
 
-// cMonth::SeekTo (seg15:1C30), which is what the engine runs whenever the scene
-// starts (cMonth::Start, seg15:0C17), the month changes or the time is set
-// (cFerrari at seg10:08D5 and seg10:0986). In order:
+// cMonth::SeekTo (seg15:1C30). The engine runs it whenever the scene starts
+// (cMonth::Start, seg15:0C17), the month changes, or the time is set (cFerrari at
+// seg10:08D5 and seg10:0986). In order:
 //
 //   set = cCycleEventList::SetAt(schedule, now)
 //   cArtFile::LoadCycleList(art, set, list)      // clear and reload, not Install
@@ -697,10 +692,10 @@ bool Scene::Load(cArtFile& art, int month) {
 //       if (ev.time > now) { remember it, stop }
 //       if (ev.time + ev.arg > now) SpawnEvent(ev) else skip
 //
-// The cycling half is the one that matters here and it is in CyclingTimeline:
-// LoadCycleList is LoadFromStream, so the list is cleared and every band of the
-// set in force is constructed fresh at offset zero. The event half is the gate
-// in LiveSinceSeek.
+// The cycling half is the one that matters here, and it lives in
+// CyclingTimeline. LoadCycleList is LoadFromStream: it clears the list and
+// constructs every band of the set in force fresh, at offset zero. The event
+// half is the gate in LiveSinceSeek.
 // Composing at N times the scene size. The base bitmap is nearest-upscaled once
 // and reused, because it never changes.
 void Scene::SetSupersample(int n) {
@@ -735,16 +730,16 @@ void Scene::SeekTo(std::uint32_t t) {
 //                     inside its span, in list order (seg15:1D4C)
 //   PumpEvents        takes one event per simulation frame from its cursor,
 //                     still in list order (seg15:19EF)
-//   cSStar::Step      re-Loads on each completed revolution of its band and
+//   cSStar::Step      re-Loads on each completed revolution of its band, then
 //                     steps to the next sprite (seg20:0657), and the effect
 //                     update runs after PumpEvents inside cMonth::vf4
 //
 // so sorting the sites by (frame, pump before update, event index) reproduces
 // the sequence. The seed is reset here because a seek in this port models a
-// freshly launched process, which is what a clip is and what makes scrubbing
-// repeatable; a real process that seeks twice would carry the sequence over.
+// freshly launched process. A clip is exactly that, and the reset makes scrubbing
+// repeatable. A real process that seeks twice would carry the sequence over.
 //
-// What is not pinned is which frame the pump reaches a backlogged event on,
+// One thing stays unpinned: which frame the pump reaches a backlogged event on,
 // because that depends on the simulation/paint alternation. It only matters
 // where two draws fall within a frame of each other, and it is the last thing
 // the frame loop still owes.
@@ -841,17 +836,17 @@ void Scene::DumpNear(std::uint32_t t, std::uint32_t window) const {
     if (!shown) std::fprintf(stderr, "    none\n");
 }
 
-// seg15:185E again, but over milliseconds. The .ART authors its times in whole
-// seconds and this port used to render on them, which pinned every effect to one
-// engine frame per second however fast the clip was played: a 60fps clip showed
-// sixty copies of each second. The engine accepts a frame every 62ms, so the
-// render clock has to be finer than the data's own resolution.
+// seg15:185E again, over milliseconds. The .ART authors its times in whole
+// seconds, but the engine accepts a frame every 62ms, so the render clock has to
+// be finer than the data it reads. Render on whole seconds and every effect is
+// pinned to one engine frame per second however fast the clip plays, which shows
+// a 60fps clip sixty copies of each second.
 // The same walk at `unit` instead of per mille, for the supersampled path.
 //
-// Per mille is the engine's own resolution and it is coarser than a pixel for
+// Per mille is the engine's resolution, and it is coarser than a pixel for
 // anything that crosses the frame: January's widest cloud travels 985 px over
-// 1000 steps, so one step is 0.98 px. Composing at N times the size therefore
-// changes nothing on its own -- the position only moves when p does, and when it
+// 1000 steps, putting one step at 0.98 px. Composing at N times the size then
+// changes nothing by itself -- the position only moves when p does, and when it
 // moves it still jumps most of a pixel. The addition has to compute progress N
 // times finer as well. At unit == 1000 this is ProgressMs exactly.
 static long ProgressFine(std::uint64_t a, std::uint64_t t, std::uint64_t b,
@@ -885,7 +880,7 @@ void Scene::Compose(std::uint64_t ms) {
     }
     for (const auto& m : moons_) {
         if (t < m.start || t >= m.end) continue;
-        // n times finer than per mille, which is the whole point: the arc
+        // n times finer than per mille, which is the point: the arc
         // slides instead of stepping a whole pixel at a time.
         const long p = ProgressFine(m.start * 1000ull, ms, m.end * 1000ull, 1000L * n);
         const int mx = m.x0 * n + static_cast<int>((m.x1 - m.x0) * p / 1000);
@@ -894,9 +889,9 @@ void Scene::Compose(std::uint64_t ms) {
         // cMoon's move builds a cPoint from the interpolated position and hands
         // it to cRect::CentreOnPoint (seg16:094D), as its Load does once at
         // seg16:0687. That matters most for the halo. January's kind 38 objects
-        // are a 125x125 and a 157x157 gradient with a hole at the middle, and
-        // the hole is where the moon goes: anchoring by the corner instead put
-        // the halo most of its own width away from the disc it belongs to.
+        // are a 125x125 and a 157x157 gradient with a hole at the middle, where
+        // the moon goes. Anchor by the corner and the halo lands most of a
+        // sprite width from the disc it belongs to.
         images_[m.image].DrawOnto(surface_.data(), w, h,
                                   mx - images_[m.image].Width() * n / 2,
                                   my - images_[m.image].Height() * n / 2,
@@ -923,11 +918,10 @@ void Scene::Compose(std::uint64_t ms) {
             newest[o.slot] = i;
     }
 
-    // cXxx::vf6 is a flat hand-written sequence of null-checked draws, not a
-    // loop over a container, so the order it touches the month's slots is the
-    // z-order: last drawn is on top. tools/kinds.py lifts that sequence. Drawing
-    // in event order instead, which is what this file used to do, composites in
-    // an order the engine never used.
+    // cXxx::vf6 is a flat hand-written sequence of null-checked draws, not a loop
+    // over a container. The order it touches the month's slots is therefore the
+    // z-order, last drawn on top, and tools/kinds.py lifts that sequence. Event
+    // order is a different order, and one the engine never composites in.
     std::vector<std::size_t> painted;
     painted.reserve(overlays_.size());
     std::vector<bool> taken(overlays_.size(), false);
@@ -941,7 +935,7 @@ void Scene::Compose(std::uint64_t ms) {
     // in a cList that vf6 never draws, because cFireFly::Update (seg10:0FB0)
     // paints straight onto the month's surface itself: it restores the pixels
     // it saved at the previous point, saves the ones under the new point and
-    // fills. Nothing else is left over, so painting those last is the same
+    // fills. They are the only leftovers, so painting them last is the same
     // composite the engine ends up with.
     for (std::size_t i = 0; i < overlays_.size(); ++i)
         if (!taken[i]) painted.push_back(i);
@@ -970,7 +964,7 @@ void Scene::Compose(std::uint64_t ms) {
         }
         int x = o.x * n, y = o.y * n;
         if (o.sstar) {
-            // One Load per sprite, each with its own point off the sequence.
+            // One Load per sprite, each taking a fresh point off the sequence.
             const std::size_t which =
                 std::min<std::size_t>(static_cast<std::size_t>(sstarFrame),
                                       o.points.size() - 1);
@@ -999,13 +993,12 @@ void Scene::Compose(std::uint64_t ms) {
             // since a progress of 1000 lands on count - 1. cFairy's sprite ramp
             // divides by the same 1001.
             //
-            // The rect is then centred on the point (cRect::CentreOnPoint at
-            // seg16:140C), where this port used to draw from the corner.
-            // cMovImag::Move takes its progress from the scene clock; cFairy
-            // overrides Move and takes it from EngineTick instead, and drives
-            // the point index, the sprite and the stage stencil off that one
-            // value. Splitting them puts the fairy somewhere its own mask does
-            // not reach.
+            // The rect is then centred on the point, by cRect::CentreOnPoint at
+            // seg16:140C, so the point is the middle of the sprite and not its
+            // corner. cMovImag::Move takes its progress from the scene clock.
+            // cFairy overrides Move to take it from EngineTick, then drives the
+            // point index, the sprite and the stage stencil off that one value.
+            // Splitting them puts the fairy somewhere its mask does not reach.
             const int p = o.fairy ? FairyProgress(ms, o.fire * 1000ull, o.Span())
                                   : ProgressMs(o.fire * 1000ull, ms, o.EndMs());
             const std::size_t i = std::min<std::size_t>(
@@ -1044,7 +1037,7 @@ void Scene::Compose(std::uint64_t ms) {
             image = o.frames[sstarFrame];
         } else if (!o.frames.empty()) {
             // cFairy::Move takes the sprite from the same per-mille progress
-            // that drives the stage stencil, so the two have to agree: both run
+            // that drives the stage stencil, and the two have to agree: both run
             // on engine ticks, which finish the ramp at 0.96 of the span.
             const int p = cycleFrame >= 0
                 ? cycleFrame
@@ -1060,12 +1053,12 @@ void Scene::Compose(std::uint64_t ms) {
     }
 }
 
-// One key's own palette, seg15:1140 at 0x1374 and 0x15F8.
+// A single key's palette, seg15:1140 at 0x1374 and 0x15F8.
 //
 // A key with no second palette is loaded straight from section 1 by
 // cArtFile::LoadPalette (seg24:17C9). A key that names two loads both through
 // cArtFile::LoadColorTable (seg24:0CAE), resizes the destination to 256 and
-// runs the pair through the fader at the key's own fixed mix.
+// runs the pair through the fader at the key's fixed mix.
 void Scene::LoadKeyPalette(const ColorKey& key, cColorTable& dst) {
     // Held by value: PaletteFor appends to palCache_, so loading the second
     // palette moves the first one's cache entry and leaves a pointer to it
@@ -1096,14 +1089,16 @@ void Scene::LoadKeyPalette(const ColorKey& key, cColorTable& dst) {
 // The walk finds the bracketing pair of keys, keeps each one's palette in its
 // own table, and blends the two by how far `t` has travelled between their
 // times. The two tables slide: when the scene passes a key, the table built
-// for the key ahead becomes the table for the key behind rather than being
+// for the key ahead becomes the table for the key behind without being
 // reloaded, which is the cache at cMonth+0x58 through +0x66.
 //
 // There is no reserved-slot rule anywhere in that path. An earlier version of
 // this file treated (255,255,255) as "leave this slot alone", which was a claim
-// taken on trust rather than read. Nothing in seg24:1C0F, seg24:1E3A or
-// seg15:1140 tests for it. White is white, and skipping those entries is what
-// painted mountains black.
+// taken on trust, not read. No entry is ever compared against white:
+// cColorTable::LoadFromStream (seg24:1C0F) is a flat loop with no branch in it,
+// cColorTable::GetEntry (seg24:1E3A) has none either, and seg15:1140 blends
+// every index. White is white, and skipping those entries paints mountains
+// black.
 //
 // The rebuild test at 0x179D has two arms. The one this file takes is the
 // cycling arm: rebuild whenever the mix moved at all. The other arm rebuilds
@@ -1142,9 +1137,49 @@ void Scene::AdvancePaletteTo(std::uint32_t t) {
         pal_[i] = BlendEntry(tableA_[i], tableB_[i], mix);
 }
 
+std::vector<PaletteEntry> Scene::ColorCurve(std::uint32_t stepSec) {
+    std::vector<PaletteEntry> out;
+    if (keys_.empty() || stepSec == 0 || baseSurface_.empty()) return out;
+
+    std::uint64_t hist[kPaletteSize] = {};
+    for (std::uint8_t i : baseSurface_) ++hist[i];
+    const double total = static_cast<double>(baseSurface_.size());
+
+    cColorTable a, b;
+    for (cColorTable* t : {&a, &b}) {
+        t->Init();
+        t->SetCount(kPaletteSize);
+        t->Allocate();
+    }
+    std::size_t haveA = static_cast<std::size_t>(-1);
+    std::size_t haveB = static_cast<std::size_t>(-1);
+
+    out.reserve(span_ / stepSec + 2);
+    for (std::uint64_t t = 0; t <= span_; t += stepSec) {
+        const std::uint32_t now = static_cast<std::uint32_t>(t);
+        std::size_t prev = 0, next = 0;
+        if (!BracketColorKeys(keys_, now, prev, next, stepAtKey_)) break;
+        if (prev != haveA) { LoadKeyPalette(keys_[prev], a); haveA = prev; }
+        if (next != haveB) { LoadKeyPalette(keys_[next], b); haveB = next; }
+        const int mix = Progress(keys_[prev].time, now, keys_[next].time);
+        double r = 0, g = 0, bl = 0;
+        for (int i = 0; i < kPaletteSize; ++i) {
+            if (!hist[i]) continue;
+            const PaletteEntry e = BlendEntry(a[i], b[i], mix);
+            r += static_cast<double>(hist[i]) * e.r;
+            g += static_cast<double>(hist[i]) * e.g;
+            bl += static_cast<double>(hist[i]) * e.b;
+        }
+        out.push_back(PaletteEntry{static_cast<std::uint8_t>(r / total),
+                                   static_cast<std::uint8_t>(g / total),
+                                   static_cast<std::uint8_t>(bl / total), 1});
+    }
+    return out;
+}
+
 // The schedule in section 7 is read by CyclingTimeline, which runs the install
-// state machine over the whole month at load, and the phase arithmetic lives on
-// BandLife. Nothing here scales it: see the note in scene.hpp.
+// state machine across the month at load, and the phase arithmetic lives on
+// BandLife. There is no scaling here: see the note in scene.hpp.
 
 // seg8:1E8E, kept because the mechanism is read even though this file's
 // keyframes never trigger it.
@@ -1160,17 +1195,17 @@ PaletteEntry BlendEntry(const PaletteEntry& a, const PaletteEntry& b, int mix) {
 // Effect colours are in the file, in the month's palettes, at the indices the
 // effect's sprite uses. There is no runtime fill: the readers of the global
 // colour object at DS:0x8F9C are cColorTable::Commit (seg24:1A15) and the DC
-// setup at seg3:10E9, and neither is reachable from an effect class. Segments 7
-// to 24 contain no other reader.
+// setup at seg3:10E9. Neither is reachable from an effect class, and segments 7
+// to 24 hold no other reader.
 
 // The cCycOver family does not use the clock at all. cCycOver::Build subscribes
 // to the band whose first or last entry equals its key, through
 // cColorCycleList::FindBandByEndpoint (seg22:1E45), and cCycOver::Step
 // (seg7:12AF) then watches that band's rotation offset: state 0 to 1 when it
 // reaches the trigger, 1 to 2 when it leaves, 2 to 0 when it comes back, at
-// which point the object dies. cCycOver::Draw (seg7:13A8) draws in states 1 and
-// 2, so the effect is visible for exactly one revolution starting at the
-// trigger.
+// which point the object dies. Because cCycOver::Draw (seg7:13A8) draws in
+// states 1 and 2, the effect is visible for exactly one revolution, starting at
+// the trigger.
 //
 // A band advances by at most one step a frame -- the highest rate in the file is
 // 3300 against a threshold of 4915 -- so the offset visits every value in turn
@@ -1178,9 +1213,9 @@ PaletteEntry BlendEntry(const PaletteEntry& a, const PaletteEntry& b, int mix) {
 // after the spawn that is congruent to the trigger, and that step plus one whole
 // extent.
 //
-// Which band is a question about the moment the effect spawned, not about now.
-// An effect whose key matched nothing then never appears at all, because Build
-// discards it; one whose band is later retired dies when
+// The band is chosen at the moment the effect spawns, not at the moment it is
+// drawn. An effect whose key matched nothing then never appears at all, because
+// Build discards it. One whose band is later retired dies when
 // cColorCycleInfo's destructor nulls its back-pointer through OnCycleGone.
 bool Scene::CycleWindow(const Overlay& o, std::uint64_t fireFrame, int trigger,
                         std::uint64_t& on, std::uint64_t& off) const {
@@ -1263,7 +1298,7 @@ bool Scene::SStarVisible(const Overlay& o, int& frame) const {
 
 void Scene::Render(std::uint64_t ms, std::uint8_t* rgb) {
     const std::uint32_t t = static_cast<std::uint32_t>(ms / 1000);
-    // Nothing in the engine renders before its own seek. A caller that steps
+    // The engine never renders before its seek. A caller that steps
     // backwards has scrubbed, so treat it as one.
     if (t < seekTime_) SeekTo(t);
     frame_ = FrameOf(ms);
@@ -1274,7 +1309,7 @@ void Scene::Render(std::uint64_t ms, std::uint8_t* rgb) {
     cycling_.LiveAt(frame_, liveBands_);
     AdvancePaletteTo(t);
     // cColorCycleList::ApplyTo (seg22:13C1): each live band rotated into the
-    // freshly built palette by its own offset.
+    // freshly built palette by the offset that band has reached.
     shown_ = pal_;
     for (const BandLife* b : liveBands_) {
         const std::int16_t low = static_cast<std::int16_t>(b->low);
@@ -1307,12 +1342,11 @@ void Scene::Render(std::uint64_t ms, std::uint8_t* rgb) {
         }
         return;
     }
-    // Resolve the colour and average in one pass. The order is forced --
-    // averaging palette indices is meaningless, so the entry has to be looked up
-    // before anything is summed -- but the resolved image never has to exist:
-    // the palette is a 256-entry table that stays in cache, where a full-size
-    // RGB intermediate is 30MB at 8x and falls out of it, which cost more than
-    // the arithmetic did.
+    // Resolve the colour and average in one pass. Averaging palette indices is
+    // meaningless, so the lookup has to come before the sum; that order is
+    // forced. The resolved image never has to exist, though. A 256-entry palette
+    // stays in cache. A full-size RGB intermediate is 30MB at 8x, falls out of
+    // cache, and costs more than the arithmetic.
     const int n = super_, w = Width(), h = Height(), sw = w * n, sh = h * n;
     if (!feather_) {
         const int area = n * n;
@@ -1337,9 +1371,9 @@ void Scene::Render(std::uint64_t ms, std::uint8_t* rgb) {
         return;
     }
     // The triangular window, two output pixels wide. Weight w(d) falls linearly
-    // from the centre of the output pixel to n superpixels either side, so the
-    // total response is flat wherever the source sits: that is what stops the
-    // pulse, and it is also why the still art goes slightly soft.
+    // from the centre of the output pixel to n superpixels either side. The total
+    // response is then flat wherever the source sits, which stops the pulse and
+    // softens the still art in the same stroke.
     if (static_cast<int>(tent_.size()) != 2 * n) {
         tent_.assign(2 * n, 0);
         for (int i = 0; i < 2 * n; ++i) {
@@ -1377,7 +1411,7 @@ void Scene::Render(std::uint64_t ms, std::uint8_t* rgb) {
 // one engine frame every few minutes would strobe. A cycling band rotating
 // several times between two output frames lands on an arbitrary phase each
 // time; averaging across the interval turns that into the blur it would be if
-// you watched it speeded up, rather than a flicker.
+// you watched it speeded up, not a flicker.
 void Scene::RenderAveragedMs(std::uint64_t ms, std::uint64_t span, int samples,
                              std::uint8_t* rgb) {
     if (samples < 1) samples = 1;

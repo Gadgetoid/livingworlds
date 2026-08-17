@@ -11,21 +11,20 @@
 #                       full-strength frame, and a ninety-second cloud does not
 #                       strobe on for exactly one frame.
 #
-#                       This used to be 5 minutes of scene time per frame, and at
-#                       that compression anything that moves averages itself away.
-#                       Measured on August's school of fish, comparing a lapse
-#                       frame against the same moment with the overlay layer off:
-#                       at 300s the fish peaked 34 levels above the background,
-#                       at 24s it peaks 66 across half again as many pixels. The
-#                       sub-samples are 4 seconds apart instead of 50, so a fish
-#                       leaves six overlapping ghosts rather than six unrelated
-#                       positions.
+#                       Compress much harder and anything that moves averages
+#                       itself away. Measured on August's
+#                       school of fish against the same moment with the overlay
+#                       layer off: at 300s per frame the fish peak 34 levels above
+#                       the background, at 24s they peak 66 across half again as
+#                       many pixels. At 24s the sub-samples are 4 seconds apart,
+#                       so a fish leaves six overlapping ghosts. At 300s they are
+#                       50 apart and it leaves six unrelated positions.
 #   clips/NN-name.mp4   one moment from the almanac, framed by tools/artplan and
 #                       configured by tools/clips.tsv.
 #
-# Clips play at the engine's own rate. cArt::Idle accepts a frame every 62ms, so
+# Clips play at the engine's rate. cArt::Idle accepts a frame every 62ms, so
 # feeding 16.129 frames per second of video is 1x with none duplicated and none
-# dropped, and artplan's step multiplier is then the speed outright: step 1 is
+# dropped. artplan's step multiplier is then the speed outright: step 1 is
 # realtime, step 60 puts half an hour into half a minute.
 #
 # Jobs are emitted as complete command lines. An earlier version passed the
@@ -51,7 +50,8 @@ emit() {  # emit <outfile> <log> <fps> <month> <mode-and-args...>
     "$ART" "$*" "$log" "$W" "$H" "$fps" "$OW" "$OH" "$outf" "$outf" "$outf" >> "$JOBFILE"
 }
 
-emit_clip() {  # emit_clip <outfile> <log> <month> <start> <dur> <step> <samples> <crop> <title>
+# emit_clip <outfile> <log> <month> <start> <dur> <step> <samples> <crop> <title>
+emit_clip() {
   outf=$1; log=$2; m=$3; start=$4; dur=$5; step=$6; samples=$7; crop=$8; card=$9
   if [ "$crop" = "-" ]; then
     chain="null"
@@ -77,9 +77,8 @@ if [ "${WITH:-clips}" = "months" ] || [ "${WITH:-clips}" = "all" ]; then
 fi
 
 # One row per almanac moment. artplan measures where to point the camera and
-# where the scene loops; the config says whether the moment is a traverse to
-# compress or an effect to show at 1x, which is not something the scene can be
-# asked.
+# where the scene loops. Whether a moment is a traverse to compress or an effect
+# to show at 1x has no answer in the scene, so it comes from the config.
 tail -n +2 tools/clips.tsv | while IFS="$(printf '\t')" read -r m start end mode loop crop at step title event; do
   [ -n "$m" ] || continue
   n=$(printf %02d "$m")

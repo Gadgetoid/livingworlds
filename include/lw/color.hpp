@@ -71,8 +71,9 @@ private:
 // seg4:0A60 is SetRange(start, count, src): it copies count*4 bytes into the
 // master array and then calls either AnimatePalette or SetPaletteEntries
 // depending on the flag at DS:0x8F6A, which records whether the display driver
-// gave us an animatable palette. Both paths hit the same entries; the choice
-// only decides whether already-drawn pixels change colour without a redraw.
+// gave the program an animatable palette. Both paths write the same entries. The
+// difference is that AnimatePalette recolours already-drawn pixels with no
+// redraw.
 class DisplayPalette {
 public:
     void SetRange(std::uint16_t start, std::uint16_t count, const PaletteEntry* src);

@@ -23,7 +23,7 @@
 //                    June and September has param 0xFFFF and an obj that
 //                    resolves in section 4 and not in section 0.
 //
-//   fire time        the event's own `time`. cMonth::PumpEvents (seg15:198F)
+//   fire time        the event's `time` field. cMonth::PumpEvents (seg15:198F)
 //                    walks the section 6 list in order against the scene clock
 //                    and stops at the first event that has not started.
 //   overlay lifetime  `time + arg`, computed by cGraphic::Attach (seg10:15C5)
@@ -45,10 +45,10 @@
 //                    for the times that effect cannot be running: January's
 //                    moon band at 160 to 175 is (255,0,239) in palettes 1011 to
 //                    1018, which are the mid-morning ones, and a real ramp of
-//                    blues and whites everywhere else. Nothing outside seg15
-//                    and seg22 writes a cColorTable: the only writers are the
-//                    loader at seg24:1C0F, the rotation at seg24:1B0F and the
-//                    fader at seg8:1E8E.
+//                    blues and whites everywhere else. A cColorTable is written
+//                    in three places only: the loader at seg24:1C0F, the rotation
+//                    at seg24:1B0F and the fader at seg8:1E8E, all reached from
+//                    seg15 or seg22.
 //
 //   per-arm constants  each month's arm hands its new object one call, and that
 //                    call carries the month's constants. tools/kinds.py lifts
@@ -109,9 +109,9 @@ namespace lw {
 //   cMoon::Draw restores the background, then blits the sprite through a mask.
 //
 // In January the point list is 1200, [(-54,230), (252,-56)], an arc from below
-// the left edge to off the top right. The spawning events are kind 38, whose
-// objects are the 125x125 and 157x157 sprites, and whose span runs from the
-// evening to the following morning.
+// the left edge to off the top right. The spawning events are kind 38. Their
+// objects are the 125x125 and 157x157 sprites. Their span runs from the evening
+// to the following morning.
 struct MoonEffect {
     std::uint32_t start = 0;
     std::uint32_t end = 0;
@@ -126,9 +126,9 @@ struct MoonEffect {
     }
 };
 
-// One spawned effect. `fire` is the event's own time and `end` its expiry,
-// which cGraphic::Attach computes as time + arg and every effect's Update
-// compares against the clock as a signed long.
+// One spawned effect. `fire` is the event's time and `end` its expiry, which
+// cGraphic::Attach computes as time + arg. Every effect's Update compares that
+// against the clock as a signed long.
 struct Overlay {
     std::uint32_t fire = 0;
     std::int32_t end = 0;
@@ -141,7 +141,7 @@ struct Overlay {
     bool instant = false;                 // arg == 0
     bool scrolls = false;                 // cCloud: crosses the scene sideways
     bool stars = false;                   // cStars: a window onto the star field
-    bool fireFly = false;                 // steps its path on its own clock
+    bool fireFly = false;                 // steps its path on a clock of its own
     bool walksList = false;               // cMovImag and cFairy: quantised index
     bool fairy = false;                   // paces off EngineTick, not the clock
     bool sstar = false;                   // cSStar: one sprite per band revolution
@@ -183,11 +183,11 @@ class Scene {
 public:
     bool Load(cArtFile& art, int month);
 
-    // cMonth::SeekTo (seg15:1C30): the engine's own scrub, and the only origin
-    // a running scene ever has. It reloads the cycling list outright for the set
-    // in force -- every band at offset zero -- drops every live effect, and
-    // re-spawns only the events still inside their own span. Rendering at a time
-    // earlier than the last seek performs one.
+    // cMonth::SeekTo (seg15:1C30): the engine's scrub, and the only origin a
+    // running scene ever has. It reloads the cycling list outright for the set in
+    // force, every band at offset zero, drops every live effect, and re-spawns
+    // only the events still inside their span. Rendering at a time earlier than
+    // the last seek performs one.
     void SeekTo(std::uint32_t t);
     std::uint32_t SeekTime() const { return seekTime_; }
 
@@ -199,22 +199,22 @@ public:
     std::size_t PaletteKeyCount() const { return keys_.size(); }
     std::size_t CycleEventCount() const { return cycleEvents_.size(); }
 
-    // Off leaves the base bitmap under the palette and cycling paths alone,
-    // which is what to look at when checking those.
+    // Off leaves the base bitmap under the palette and cycling paths alone, the
+    // thing to look at when checking those.
     void SetOverlays(bool on) { overlaysOn_ = on; }
 
-    // Blend between the bracketing palette keys, which is what
-    // cMonth::BuildPaletteForTime does, or snap to the one behind.
+    // Blend between the bracketing palette keys, as cMonth::BuildPaletteForTime
+    // does, or snap to the one behind.
     void SetSmoothPalette(bool on) { smoothPalette_ = on; lastMix_ = -1; }
 
-    // Interpolate across a cycling step instead of snapping to whole
-    // entries. Not what the engine does; see Scene::Render.
+    // Interpolate across a cycling step instead of snapping to whole entries.
+    // The engine steps by whole entries; see Scene::Render.
     void SetBlendCycling(bool on) { blendCycling_ = on; }
 
     // DEVIATION, on by default. Where several palette keys share a time the
     // engine holds the first of them for that whole second and steps to the last
-    // one only the second after, which draws September's rain sheet in its
-    // placeholder white for sixteen frames. On, the step lands on the named
+    // one only the second after, which draws September's rain sheet in the
+    // stand-in white for sixteen frames. On, the step lands on the named
     // second. Identical to the engine wherever a time carries one key, which is
     // 8832 of the file's 9355. See BracketColorKeys in event.hpp.
     void SetStepAtKey(bool on) { stepAtKey_ = on; lastMix_ = -1; }
@@ -278,8 +278,8 @@ public:
         Render(static_cast<std::uint64_t>(t) * 1000, rgb);
     }
 
-    // There is deliberately no cycling-rate setting. Two have been tried here
-    // and both were the same mistake: the band advance is one per accepted
+    // There is no cycling-rate setting, and that is not an omission. Two have
+    // been tried and both were the same mistake: the band advance is one per accepted
     // frame, so a band offset is a function of the frame number and nothing
     // else. Driving it off anything but the clock desynchronises the palette
     // from the effects that live by a band offset, and an October ghost then
@@ -294,9 +294,20 @@ public:
     const cColorTable& BasePalette() const { return pal_; }
     const std::vector<Overlay>& Overlays() const { return overlays_; }
     const std::vector<cImage>& Images() const { return images_; }
-    // cMoon is not an overlay: Place returns for kinds 37 and 38 because moons_
-    // owns them and walks the month's own section 4 arc. Anything auditing
-    // coverage by kind has to know that or it reports them missing.
+    const std::vector<MoonEffect>& Moons() const { return moons_; }
+
+    // The mean colour of the base bitmap under the palette timeline, one sample
+    // every `stepSec` from 0 to Span(), weighted by how many pixels each palette
+    // index covers. Day and night then come out of the file instead of out of a
+    // curve fitted to the clock. Overlays are not in it: a cloud or a moon is a
+    // few per cent of the frame and would only add noise to a background band.
+    //
+    // Its own scratch tables, so it does not disturb the key cache Render walks.
+    std::vector<PaletteEntry> ColorCurve(std::uint32_t stepSec);
+    // cMoon lives in moons_, outside the overlay list: Place returns for kinds
+    // 37 and 38 because moons_ owns them and walks the month's section 4 arc.
+    // Anything auditing coverage by kind has to know that or it reports them
+    // missing.
     std::size_t MoonCount() const { return moons_.size(); }
     // Indices into Overlays() that the last Compose actually drew.
     const std::vector<std::size_t>& Drawn() const { return drawn_; }
@@ -354,17 +365,17 @@ public:
     //   and it damages on every move (MarkBlitDirty at 0x11A9), which forces the
     //   next frame to be a paint and puts the next simulation frame 124ms out.
     //   By then 7 ticks have passed against a deadline of 5, so it moves again.
-    //   A 62ms grid is not a fixed point: any move breaks it.
+    //   A 62ms grid survives only until the first move, which breaks it.
     //
     //   September passes 20 ticks, 320ms, and moves on some simulation frames
-    //   and not others. It does not matter which grid the quiet frames sit on:
+    //   and not others. Either grid gives the same answer for the quiet frames:
     //   from a move at T the candidates are T+124, +186, +248, +310, +372 at
     //   62ms and T+124, +248, +372 at 124ms, and the first at or past T+320 is
     //   T+372 either way.
     //
-    // What remains genuinely undetermined is the original's own frame rate: on a
-    // machine that could not hold 62ms the fireflies crawled. There is no rate
-    // here that is a property of the data.
+    // The original's real frame rate stays undetermined: on a machine that could
+    // not hold 62ms the fireflies crawled. No rate here is a property of the
+    // data.
     static constexpr std::uint64_t kSimTickMs = 2 * kFrameMs;
     static constexpr std::uint64_t kEngineTickMs = 16;   // GetTickCount() >> 4
 

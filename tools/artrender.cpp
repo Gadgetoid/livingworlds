@@ -2,12 +2,14 @@
 //   artrender <art> <month> lapse <secsPerFrame> <samplesPerFrame>
 //   artrender <art> <month> clip  <startSec> <frames> [enginePerFrame] [samples]
 //
-// lapse compresses a whole month; clip runs from a given moment at a whole
-// number of engine frames per output frame. Neither takes a cycling rate, and
-// neither slows the cycling to suit itself: a band offset is a function of the
-// frame number, so anything else desynchronises the palette from the effects
-// that live by an offset. A compressed clip aliases the cycling because a real
-// one would, and `samples` turns that into an exposure rather than a flicker.
+// lapse compresses a month into a timelapse. clip runs from a given moment at a
+// whole number of engine frames per output frame.
+//
+// Neither takes a cycling rate, and neither slows the cycling to suit itself. A
+// band offset is a function of the frame number, and driving it off anything
+// else desynchronises the palette from the effects that live by an offset. A
+// compressed clip aliases the cycling because a real one would, and `samples`
+// turns that aliasing into an exposure.
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -46,8 +48,8 @@ int main(int argc, char** argv) {
     if (!scene.Load(art, month)) { std::fprintf(stderr, "month %d failed\n", month); return 1; }
     const int w = scene.Width(), h = scene.Height();
     std::vector<std::uint8_t> rgb(static_cast<std::size_t>(w) * h * 3);
-    // Super2xSaI, which is the viewer's default and doubles the size, so a clip
-    // comes out at 690x908 and ffmpeg has nothing left to scale.
+    // Super2xSaI, the viewer's default. It doubles the size, putting a clip at
+    // 690x908 with nothing left for ffmpeg to scale.
     const lw::Scaler& scaler = lw::kScalers[kScalerIndex];
     const int outW = w * scaler.factor, outH = h * scaler.factor;
     std::vector<std::uint32_t> packed(static_cast<std::size_t>(w) * h);
@@ -92,9 +94,9 @@ int main(int argc, char** argv) {
         }
     } else {
         // Output frames land on engine frames: the step is a whole multiple of
-        // 62ms, so the cycling bands, which advance once per accepted frame,
-        // are at a phase the engine actually passed through rather than one
-        // interpolated between two. A step of 1 is every engine frame; larger
+        // 62ms. The cycling bands advance once per accepted frame, which puts
+        // them at a phase the engine passed through, never one interpolated
+        // between two. A step of 1 is every engine frame; larger
         // steps drop frames rather than resampling, because the moments the
         // almanac names run for half an hour and a clip that shows all of one
         // at 1x is four hundred seconds of video.

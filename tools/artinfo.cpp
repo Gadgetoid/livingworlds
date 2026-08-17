@@ -1,4 +1,4 @@
-// Opens a .ART through the ported cArtFile and prints its directory.
+// Opens an .ART through the ported cArtFile and prints its directory.
 #include <cstdio>
 
 #include "lw/artfile.hpp"

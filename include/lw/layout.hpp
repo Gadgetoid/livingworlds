@@ -2,11 +2,11 @@
 //
 // One struct per class, laid out exactly as the 16-bit build laid it out: the
 // cObject header is two bytes of padding and a near vtable offset at +2, then
-// each class's own storage. Named fields were recovered from the class's Init
+// each class's storage. Named fields were recovered from the class's Init
 // (virtual slot 0), which stores one immediate per member. Everything Init does
-// not touch is emitted as explicit padding, because those fields are set by the
-// constructor from arguments rather than defaulted, and guessing at them would
-// be worse than naming them honestly.
+// not touch is emitted as explicit padding. Those fields are set by the
+// constructor from its arguments, so there is no default to read, and a guess
+// here would be indistinguishable from a reading.
 //
 // Every struct is checked against the size in its Borland __tpdsc__ record, so
 // a mistake in this file is a compile error rather than a silent wrong answer.
@@ -33,7 +33,9 @@ static_assert(sizeof(cObject) == 4, "cObject must match its __tpdsc__ size");
 // cObject: 0 of 0 own bytes named
 
 // cMonth: size 116, base cObject
-// owns: +2C cColorList, +04 cColorTable, +08 cColorCycleList, +1E cFader, +12 cRect, +1A cImage, +16 cImage, +44 cImage, +48 cImage, +34 cEventWorkList, +38 cEventWorkList, +3C cCycleEventList, +52 cRgn
+// owns: +2C cColorList, +04 cColorTable, +08 cColorCycleList, +1E cFader, +12
+//       cRect, +1A cImage, +16 cImage, +44 cImage, +48 cImage, +34 cEventWorkList,
+//       +38 cEventWorkList, +3C cCycleEventList, +52 cRgn
 struct cMonth {
     cObject base;
     far_ptr f04;   // cColorTable
@@ -576,7 +578,8 @@ static_assert(sizeof(cMay) == 148, "cMay must match its __tpdsc__ size");
 // cMay: 32 of 32 own bytes named
 
 // cMoon: size 62, base cGraphic
-// owns: +14 cImage, +18 cRect, +1C cRect, +20 cPointList, +2E cPointList, +36 cPointList
+// owns: +14 cImage, +18 cRect, +1C cRect, +20 cPointList, +2E cPointList, +36
+//       cPointList
 struct cMoon {
     cGraphic base;
     far_ptr f14;   // cImage

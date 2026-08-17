@@ -19,6 +19,7 @@ add_library(lw
     src/image.cpp
     src/png.cpp
     src/event.cpp
+    src/almanac.cpp
     src/cycling.cpp
     src/scene.cpp
 )
@@ -99,10 +100,13 @@ if(SDL3_FOUND)
       ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
   target_link_libraries(imgui PUBLIC SDL3::SDL3)
 
-  add_executable(lwviewer viewer/main.cpp)
+  add_executable(lwviewer viewer/main.cpp viewer/timeline.cpp)
   target_include_directories(lwviewer PRIVATE viewer)
   target_link_libraries(lwviewer PRIVATE lw lwdisplay imgui SDL3::SDL3)
   target_compile_options(lwviewer PRIVATE -Wall -Wextra)
+  # The event list is a look at the port, not at the scene. Build with
+  # -DCMAKE_BUILD_TYPE=Debug to get it.
+  target_compile_definitions(lwviewer PRIVATE $<$<CONFIG:Debug>:LW_DEBUG>)
 else()
   message(STATUS "SDL3 not found; skipping lwviewer")
 endif()

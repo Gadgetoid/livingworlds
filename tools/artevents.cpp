@@ -34,9 +34,9 @@ int main(int argc, char** argv) {
                     m, ev.size(), mono ? "yes" : "NO",
                     ev.back().time / 86400.0, kinds.size());
         if (only) {
-            // Joining an event's object id to that bitmap's dimensions says
-            // what the kind is: a few pixels is a particle, a few dozen a
-            // sprite, a full 345x454 the whole scene.
+            // Join an event's object id to that bitmap's dimensions and the
+            // kind falls out: a few pixels is a particle, a few dozen a sprite,
+            // 345x454 a scene-wide sheet.
             for (const auto& [k, n] : kinds) {
                 std::map<std::pair<int, int>, int> sizes;
                 int noobj = 0;

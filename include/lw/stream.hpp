@@ -34,10 +34,10 @@ namespace lw {
 // cStream, size 14. Binary +4/+6 is a u32 size, +8/+0xA a u32 position, +0xC a
 // byte-order flag.
 //
-// The flag is why the format is portable: seg21:009F reads a raw word through
-// slot 4 and byte-swaps it unless the flag is 1, and seg21:0A71 sets the flag
-// from a byte in the file header. Seize the Day shipped on Mac as well as
-// Windows, and the same .ART reads on both.
+// The flag is why the format is portable. seg21:009F reads a raw word through
+// slot 4 and byte-swaps it unless the flag is 1; seg21:0A71 sets the flag from a
+// byte in the file header. Seize the Day shipped on Mac as well as Windows, and
+// the same .ART reads on both.
 class cStream : public cObject {
 public:
     cStream() = default;

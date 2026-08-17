@@ -95,15 +95,15 @@ public:
     // seg3:00A8 is the sprite draw. It builds a mask from the source with
     // seg3:0AD4, hands it to seg3:0111, which selects it into a memory DC and
     // does the classic Win16 pair of BitBlts with SetTextColor and SetBkColor,
-    // then deletes the mask. The net effect on an 8bpp surface is a copy that
-    // skips index 0, which is what this reproduces. The real BitBlt paths are
-    // seg3:0DA2 (clipped by a region) and seg3:0EDC (unclipped).
+    // then deletes the mask. On an 8bpp surface that is a copy skipping index 0,
+    // and this reproduces it. The real BitBlt paths are seg3:0DA2 (clipped by a
+    // region) and seg3:0EDC (unclipped).
     // `sky` is the month's 1bpp stencil at month*1000 + 2, held at cMonth+0x44.
     // Where its bit is SET the scene occludes the effect, and where it is clear
-    // the effect shows. Measured on January: the clear 4.7% has mean luma 174
-    // and a standard deviation of 19 and sits at mean row 36, and the set 95.3%
-    // has luma 69, deviation 71, mean row 236. The clear side is the sky between
-    // the mountains and the trees.
+    // the effect shows. Measured on January, the clear 4.7% has mean luma 174,
+    // standard deviation 19, mean row 36. The set 95.3% has luma 69, deviation
+    // 71, mean row 236. The clear side is the sky between the mountains and the
+    // trees.
     void DrawOnto(std::uint8_t* dst, int dstW, int dstH, int atX, int atY,
                   const cImage* sky = nullptr, int scale = 1) const;
 

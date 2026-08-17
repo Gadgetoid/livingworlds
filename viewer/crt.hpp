@@ -1,17 +1,15 @@
-// The display filter: a subtle beam softening and a highlight bloom, both in
-// linear light. Everything else that was here has gone, for reasons worth
-// keeping:
+// The display filter: a beam softening and a highlight bloom, both in linear
+// light. The rest of the usual CRT kit is absent, and each has a reason:
 //
-//   barrel distortion and corner vignetting model the geometry of a whole tube,
-//   and this was a windowed screensaver, so they had nothing to act on;
+//   barrel distortion and corner vignetting model tube geometry. The original
+//   ran in a window, so there is no tube for them to act on.
 //
-//   the aperture grille and the scanline profile assume the output grid is the
-//   display's, and here it is whatever the upscaler has left it as, so the
-//   stripes land at an arbitrary pitch and read as an artefact rather than as
-//   glass;
+//   the aperture grille and the scanline profile need the output grid to be the
+//   display's. Here it is whatever the upscaler left, at an arbitrary pitch, so
+//   the stripes read as an artefact instead of as glass.
 //
-//   gamma and brightness existed to pay back what the grille and scanlines took,
-//   and with those gone there is nothing to pay back.
+//   gamma and brightness paid back what the grille and scanlines took. With
+//   those two gone there is nothing owed.
 //
 // It runs in place on packed 0xAARRGGBB **after** the upscaler, not before. The
 // pixel-art scalers compare pixels for exact equality, so anything that softens

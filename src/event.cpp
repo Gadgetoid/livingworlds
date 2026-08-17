@@ -79,8 +79,8 @@ std::vector<ColorKey> ParseColorKeys(const std::uint8_t* data, std::size_t size)
     // has already stopped at something later. Sorting the list on load hands
     // those keys back, which is a different palette timeline from the one the
     // binary reads. March, April, August and October each store a few keys a
-    // half-day out of place, and this is the only thing that decides whether
-    // they are reachable.
+    // half-day out of place. File order is what puts them out of the walk's
+    // reach.
     return out;
 }
 

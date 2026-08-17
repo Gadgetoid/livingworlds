@@ -4,3 +4,6 @@ HANDOVER.md
 build/
 out/
 out.*/
+.venv/
+*.pyc
+__pycache__/

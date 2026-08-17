@@ -1,9 +1,9 @@
 // The live cycling list over a whole month, as a timeline of band lifetimes.
 //
-// A band is not a property of the cycling set that names it. `cColorCycleList`
-// keeps one live list and `Install` (seg22:18CC) does not replace it: it parks
-// the new set at +0x0C and lets `StepInstall` (seg22:19AA) migrate the live list
-// towards it one step per `Tick`, in three phases.
+// A band belongs to the live list, not to the cycling set that names it.
+// `cColorCycleList` keeps one live list. `Install` (seg22:18CC) parks the new set
+// at +0x0C and leaves `StepInstall` (seg22:19AA) to migrate the live list towards
+// it, one step per `Tick`, in three phases.
 //
 //   0  walk the live list. A band that does not appear in the new set gets
 //      `WatchForWrap` (seg22:0FE0), which sets +0x0E so `Advance` stops it at
@@ -14,10 +14,10 @@
 //      at offset zero. One band per tick.
 //
 // `SameBand` (seg22:0FFB) compares low, high **and rate**, so a band whose rate
-// changes between sets is a different band: the old one runs to the end of its
-// revolution and dies, and a new one starts from zero. A band whose three words
-// are unchanged is never touched at all, and carries its offset and accumulator
-// straight through the set change.
+// changes between sets is a different band. The old one runs to the end of its
+// revolution and dies; a new one starts from zero. A band whose three words are
+// unchanged is never touched, and carries its offset and accumulator straight
+// through the set change.
 //
 // That is the part a per-set phase gets wrong. January's day runs through
 // sixteen sets and its band at 140-143 rate 1689 is in most of them; it rotates
@@ -46,7 +46,7 @@
 // `cColorCycleList::LoadFromStream` (seg22:17A1) and **not** `Install`: it calls
 // `cList::Clear` and then constructs one fresh `cColorCycleInfo` per band of the
 // set in force at the seek. Every band is therefore born at the seek with offset
-// and accumulator at zero, and nothing is migrated. Only the schedule entries
+// and accumulator at zero, with nothing migrated. Only the schedule entries
 // the clock passes *after* the seek go through `Install`, which is
 // `cMonth::StepCycleEvents` (seg15:1F5C).
 //
@@ -67,9 +67,9 @@
 namespace lw {
 
 // One band's life in the live list, timed in accepted frames since scene time
-// zero. `birth` is the frame `StepInstall` appended it, `end` one past the frame
-// it was removed, and `stop` the frame `Advance` froze it at offset zero because
-// it had been marked and reached a wrap.
+// zero. `birth` is the frame `StepInstall` appends it. `end` is one past the
+// frame it leaves on. `stop` is the frame `Advance` freezes it at offset zero,
+// which happens once it is marked and reaches a wrap.
 struct BandLife {
     static constexpr std::uint64_t kForever = ~0ull;
 

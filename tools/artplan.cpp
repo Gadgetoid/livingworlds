@@ -5,12 +5,12 @@
 //
 // Prints: startSec durationSec step loopFlag  and a line of reasoning on stderr.
 //
-// Two measurements decide the speed. `fast` is the median number of pixels that
+// Two measurements set the speed. `fast` is the median number of pixels that
 // change between consecutive engine frames; `slow` is how much the frame
 // changes over half an hour. A scene whose motion is the point -- rain, snow,
 // fish, fireworks, fireflies -- has a high `fast` and is filmed at 1x, because
 // speeding it up destroys the thing being shown. A scene that only ramps, like
-// a sunrise or a moon crossing the sky, has a low `fast` and a high `slow`, and
+// a sunrise or a moon crossing the sky, has a low `fast` with a high `slow`, so
 // half an hour of it goes into half a minute. A scene with neither, like a
 // rainbow sitting in the sky, is filmed at 1x as well: there is nothing to
 // accelerate and running it fast just makes it flash past.
@@ -49,8 +49,8 @@ constexpr int kSlowRatio = 20;            // slow change against fast change
 // thing it now has to find is a firework: dim sparks on a dark sky move each
 // channel by well under sixteen, and at that threshold the search for the
 // busiest window in July found nothing at all and aimed the camera at an empty
-// minute. Rain, snow and fish
-// replace pixels outright and clear this easily.
+// minute. Rain, snow and fish replace pixels outright, so they clear five with
+// room to spare.
 constexpr int kVisible = 5;
 
 struct Probe {
@@ -98,9 +98,9 @@ std::uint32_t EventStart(const std::vector<lw::ArtEvent>& evs, std::uint32_t at,
         }
     }
     if (found) return best;
-    // Nothing is still running, which is what an effect built out of
-    // instantaneous events looks like: every cFireFly event carries arg 0, so
-    // its expiry is its own time and the loop above can never see one. The
+    // Nothing is still running. An effect built out of instantaneous events
+    // gives exactly that: every cFireFly event carries arg 0, so its expiry
+    // equals its time and the loop above can never see one. The
     // almanac names the moment, and for these the thing it names begins at or
     // just after it -- June's fireflies are listed at 1792800 and the events
     // that make them run from 1792825 -- so film from the first one instead.
@@ -137,10 +137,10 @@ int main(int argc, char** argv) {
     const int month = std::atoi(argv[2]);
     const std::uint32_t almanac = std::strtoul(argv[3], nullptr, 10);
     const std::uint32_t named = argc > 4 ? std::strtoul(argv[4], nullptr, 10) : 0;
-    // Whether a moment is a traverse to be compressed or an effect to be shown
-    // at 1x is a presentation choice, not something the engine says, so it is
-    // config rather than measurement. What is measured is where in the timeline
-    // to point the camera and where the scene loops.
+    // Whether a moment is a traverse to compress or an effect to show at 1x is
+    // a presentation call with no answer in the data, so it comes from config.
+    // What is measured here is where to point the camera and where the scene
+    // loops.
     const bool slowTitle = argc > 5 && std::string(argv[5]) == "lapse";
 
     lw::Scene scene;
@@ -165,8 +165,8 @@ int main(int argc, char** argv) {
 
     if (slowTitle) {
         // A moon rise, a sunset, a developing storm: the event is the traverse,
-        // so the clip starts where the traverse starts and covers as much of it
-        // as thirty seconds will hold.
+        // so the clip starts where the traverse starts and covers as many of its
+        // frames as fit in thirty seconds of video.
         start = EventStart(evs, almanac, span);
         if (almanac - start > 6 * 3600) start = almanac - 6 * 3600;
         const std::uint32_t want = span ? span : 1800;
@@ -183,17 +183,17 @@ int main(int argc, char** argv) {
         // nothing in July: a firework appears, sits for one revolution of its
         // band and vanishes, so between any two adjacent frames almost nothing
         // moves, and the busiest-looking second was an empty sky.
-        // Bounded to ten minutes, and a later window has to be clearly better
-        // to win. Searching half an hour and taking the maximum outright walked
-        // March's milky way twenty-eight minutes off the moment the almanac
-        // names, which is long enough to be filming something else.
+        // Bounded to ten minutes, and a later window has to beat the incumbent
+        // by a margin to win. An unbounded half-hour search taking the maximum
+        // outright walks March's milky way twenty-eight minutes off the named
+        // moment, far enough to be filming something else.
         // Churn cannot see every effect. A June firefly is one pixel and the
         // month's palette cycling moves thousands, so the search scores an
         // empty second exactly as highly as the burst and keeps the first
-        // window it tried. When nothing with a usable arg is running at the
-        // named second at all -- which is what an effect made of instantaneous
-        // events looks like, since a cFireFly event's expiry is its own time --
-        // there is nothing to score, so film from the first event instead.
+        // window it tried. An effect made of instantaneous events leaves nothing
+        // with a usable arg running at the named second, since a cFireFly event
+        // expires on its own time, so there is nothing to score. Film from the
+        // first event instead.
         std::uint32_t evSpan = 0;
         const std::uint32_t evStart = EventStart(evs, almanac, evSpan);
         if (evStart > almanac) {
@@ -208,8 +208,8 @@ int main(int argc, char** argv) {
         // window whose only content is sky. Two rules were tried to find those
         // automatically -- take the first event that starts after the named
         // second, and score only the windows where an event starts -- and each
-        // fixed some moments by breaking others, because nothing here knows
-        // which event kind the almanac is naming. That belongs in clips.tsv's
+        // fixed some moments by breaking others, because the event kind the
+        // almanac names is nowhere in the data. That belongs in clips.tsv's
         // `at` column, which exists for exactly this: presentation is config,
         // not measurement.
         std::uint32_t best = almanac > 15 ? almanac - 15 : 0;
@@ -279,9 +279,9 @@ planned:
                  almanac, start, static_cast<int>(start) - static_cast<int>(almanac), span, fastMedian,
                  100.0 * fastMedian / px, slowMedian, 100.0 * slowMedian / px,
                  step, why);
-    // One sample per engine frame the step skips, up to a useful ceiling: a
-    // clip that jumps three minutes between frames wants the interval blurred,
-    // a 1x clip wants the frame the engine actually produced.
+    // One sample per engine frame the step skips, up to a useful ceiling. A clip
+    // that jumps three minutes between frames reads better with the interval
+    // blurred; a 1x clip should show the frame the engine produced.
     const int samples = std::clamp(step / 4, 1, 8);
     std::printf("%u %u %d %d %d\n", start, frames, step, loop, samples);
     return 0;

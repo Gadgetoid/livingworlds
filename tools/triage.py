@@ -2,7 +2,7 @@
 """Split discovered function starts into code, trivial stubs and unwind tables.
 
 `nedis.py` seeds function starts from far-pointer relocations and near-call
-targets, which is what took the visible count from about 500 to 1075. Both
+targets, taking the visible count from about 500 to 1075. Both
 seeds also fire on Borland's local-object destructor unwind tables, which sit
 between functions and are pointed at from within the function they belong to.
 So a third of the 1075 "functions" are not code, and counting them as unread
