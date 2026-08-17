@@ -1,0 +1,1771 @@
+{
+ "cWinStatColors": {
+  "name": "cWinStatColors",
+  "size": 1032,
+  "base": "cWinColorTable",
+  "depth": 3,
+  "desc": "seg2:1E9B",
+  "dtor": "seg2:20BF",
+  "vtable": "815D",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg17:0E1A",
+   "seg5:1874",
+   "seg2:20BF",
+   "seg5:1982"
+  ],
+  "owned": [
+   false,
+   true,
+   true,
+   true
+  ]
+ },
+ "cStaticArt": {
+  "name": "cStaticArt",
+  "size": 34,
+  "base": "cArt",
+  "depth": 3,
+  "desc": "seg2:1EE5",
+  "dtor": "seg20:152B",
+  "vtable": "8175",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg20:13A2",
+   "seg20:141F",
+   "seg20:152B",
+   "seg23:10B9",
+   "seg20:15D6",
+   "seg23:1196",
+   "seg20:16D2",
+   "seg20:1785",
+   "seg20:17AA",
+   "seg20:17E0"
+  ],
+  "owned": [
+   true,
+   true,
+   true,
+   false,
+   true,
+   false,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "cWinAnimColors": {
+  "name": "cWinAnimColors",
+  "size": 1032,
+  "base": "cWinColorTable",
+  "depth": 3,
+  "desc": "seg2:1F2B",
+  "dtor": "seg2:210F",
+  "vtable": "81A5",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg17:0E1A",
+   "seg5:1735",
+   "seg2:210F",
+   "seg5:1843"
+  ],
+  "owned": [
+   false,
+   true,
+   true,
+   true
+  ]
+ },
+ "cFerrari": {
+  "name": "cFerrari",
+  "size": 32,
+  "base": "cArt",
+  "depth": 3,
+  "desc": "seg2:1F75",
+  "dtor": "seg10:0055",
+  "vtable": "81ED",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg10:0000",
+   "seg10:0035",
+   "seg10:0055",
+   "seg10:00D1",
+   "seg10:0274",
+   "seg10:0957",
+   "seg10:0994",
+   "seg10:09C3",
+   "seg10:09CF",
+   "seg10:0A06"
+  ],
+  "owned": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "cFile": {
+  "name": "cFile",
+  "size": 22,
+  "base": "cStream",
+  "depth": 3,
+  "desc": "seg2:1FB9",
+  "dtor": "seg2:2231",
+  "vtable": "8259",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg6:048C",
+   "seg17:0E26",
+   "seg2:2231",
+   "seg6:04C7",
+   "seg21:00E5",
+   "seg6:0548",
+   "seg21:0194",
+   "seg6:05F8",
+   "seg6:0654",
+   "seg6:06B7",
+   "seg21:02CA",
+   "seg6:071A",
+   "seg21:0A38"
+  ],
+  "owned": [
+   true,
+   false,
+   true,
+   true,
+   false,
+   true,
+   false,
+   true,
+   true,
+   true,
+   false,
+   true,
+   false
+  ]
+ },
+ "cArtFile": {
+  "name": "cArtFile",
+  "size": 76,
+  "base": "cObject",
+  "depth": 2,
+  "desc": "seg2:1FF9",
+  "dtor": "seg24:016D",
+  "vtable": "8295",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg24:0000",
+   "seg24:009B",
+   "seg24:016D",
+   "seg24:056F"
+  ],
+  "owned": [
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "cTime": {
+  "name": "cTime",
+  "size": 8,
+  "base": "cObject",
+  "depth": 2,
+  "desc": "seg2:203D",
+  "dtor": "seg2:228D",
+  "vtable": "82AD",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg25:0498",
+   "seg17:0E26",
+   "seg2:228D"
+  ],
+  "owned": [
+   true,
+   false,
+   true
+  ]
+ },
+ "cWindow": {
+  "name": "cWindow",
+  "size": 6,
+  "base": "cObject",
+  "depth": 2,
+  "desc": "seg2:207D",
+  "dtor": "seg2:231F",
+  "vtable": "82D5",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg5:1BBA",
+   "seg17:0E26",
+   "seg2:231F"
+  ],
+  "owned": [
+   true,
+   false,
+   true
+  ]
+ },
+ "cArt": {
+  "name": "cArt",
+  "size": 26,
+  "base": "cObject",
+  "depth": 2,
+  "desc": "seg2:215F",
+  "dtor": "seg23:0FBF",
+  "vtable": "81BD",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg23:0E9A",
+   "seg23:0F1D",
+   "seg23:0FBF",
+   "seg23:10B9",
+   "seg23:110B",
+   "seg23:1196",
+   "seg23:11D4",
+   "seg23:11E0",
+   "seg23:1341",
+   "seg23:13AF"
+  ],
+  "owned": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "cStream": {
+  "name": "cStream",
+  "size": 14,
+  "base": "cObject",
+  "depth": 2,
+  "desc": "seg2:219F",
+  "dtor": "seg2:21E1",
+  "vtable": "821D",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg21:0000",
+   "seg17:0E26",
+   "seg2:21E1",
+   "seg21:0041",
+   "seg21:00E5",
+   "seg21:011A",
+   "seg21:0194",
+   "seg21:01B1",
+   "seg21:0267",
+   "seg21:0290",
+   "seg21:02CA",
+   "seg21:02E7",
+   "seg21:0A38"
+  ],
+  "owned": [
+   true,
+   false,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "cObject": {
+  "name": "cObject",
+  "size": 4,
+  "base": null,
+  "depth": 1,
+  "desc": "seg2:22DD",
+  "dtor": "seg17:0E32",
+  "vtable": "82C1",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg17:0E1A",
+   "seg17:0E26",
+   "seg17:0E32"
+  ],
+  "owned": [
+   true,
+   true,
+   true
+  ]
+ },
+ "cWinColorTable": {
+  "name": "cWinColorTable",
+  "size": 1032,
+  "base": "cObject",
+  "depth": 2,
+  "desc": "seg2:2383",
+  "dtor": "seg5:15D2",
+  "vtable": "844E",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg17:0E1A",
+   "seg1:1636",
+   "seg5:15D2",
+   "seg1:1636"
+  ],
+  "owned": [
+   false,
+   true,
+   true,
+   true
+  ]
+ },
+ "cRect": {
+  "name": "cRect",
+  "size": 12,
+  "base": "cObject",
+  "depth": 2,
+  "desc": "seg3:13DB",
+  "dtor": "seg3:1470",
+  "vtable": "8300",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg18:1B8C",
+   "seg17:0E26",
+   "seg3:1470"
+  ],
+  "owned": [
+   true,
+   false,
+   true
+  ]
+ },
+ "cImage": {
+  "name": "cImage",
+  "size": 21,
+  "base": "cObject",
+  "depth": 2,
+  "desc": "seg3:142E",
+  "dtor": "seg3:03DC",
+  "vtable": "82EC",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg3:02D6",
+   "seg3:0344",
+   "seg3:03DC"
+  ],
+  "owned": [
+   true,
+   true,
+   true
+  ]
+ },
+ "cHandle": {
+  "name": "cHandle",
+  "size": 16,
+  "base": "cStream",
+  "depth": 3,
+  "desc": "seg6:036C",
+  "dtor": "seg6:0049",
+  "vtable": "847A",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg6:0000",
+   "seg6:0029",
+   "seg6:0049",
+   "seg6:016E",
+   "seg21:00E5",
+   "seg21:011A",
+   "seg21:0194",
+   "seg21:01B1",
+   "seg21:0267",
+   "seg21:0290",
+   "seg21:02CA",
+   "seg6:00B8",
+   "seg21:0A38"
+  ],
+  "owned": [
+   true,
+   true,
+   true,
+   true,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   true,
+   false
+  ]
+ },
+ "cFairy": {
+  "name": "cFairy",
+  "size": 80,
+  "base": "cMovImag",
+  "depth": 4,
+  "desc": "seg6:130A",
+  "dtor": "seg6:1498",
+  "vtable": "84D2",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg16:0C2A",
+   "seg16:0D3D",
+   "seg6:1498",
+   "seg9:0028",
+   "seg9:03E0"
+  ],
+  "owned": [
+   false,
+   false,
+   true,
+   true,
+   true
+  ]
+ },
+ "cTOver": {
+  "name": "cTOver",
+  "size": 28,
+  "base": "cGraphic",
+  "depth": 3,
+  "desc": "seg6:134C",
+  "dtor": "seg22:0189",
+  "vtable": "84EE",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg22:0000",
+   "seg22:007D",
+   "seg22:0189",
+   "seg22:0294",
+   "seg22:05D2"
+  ],
+  "owned": [
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "cFireFly": {
+  "name": "cFireFly",
+  "size": 48,
+  "base": "cSprite",
+  "depth": 4,
+  "desc": "seg6:138E",
+  "dtor": "seg10:0D71",
+  "vtable": "851E",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg10:0D36",
+   "seg20:0083",
+   "seg10:0D71"
+  ],
+  "owned": [
+   true,
+   false,
+   true
+  ]
+ },
+ "cTDiss": {
+  "name": "cTDiss",
+  "size": 56,
+  "base": "cGraphic",
+  "depth": 3,
+  "desc": "seg6:13D2",
+  "dtor": "seg21:0E59",
+  "vtable": "8546",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg21:0B08",
+   "seg21:0C0F",
+   "seg21:0E59",
+   "seg21:11E8",
+   "seg21:1662",
+   "seg21:18B8"
+  ],
+  "owned": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "cList": {
+  "name": "cList",
+  "size": 12,
+  "base": "cObject",
+  "depth": 2,
+  "desc": "seg6:1414",
+  "dtor": "seg12:197B",
+  "vtable": "859A",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg12:1868",
+   "seg12:18C7",
+   "seg12:197B",
+   "seg12:1A91"
+  ],
+  "owned": [
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "cMovImag": {
+  "name": "cMovImag",
+  "size": 72,
+  "base": "cGraphic",
+  "depth": 3,
+  "desc": "seg6:1454",
+  "dtor": "seg16:0F87",
+  "vtable": "84B6",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg16:0C2A",
+   "seg16:0D3D",
+   "seg16:0F87",
+   "seg16:1166",
+   "seg16:1315"
+  ],
+  "owned": [
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "cSprite": {
+  "name": "cSprite",
+  "size": 30,
+  "base": "cGraphic",
+  "depth": 3,
+  "desc": "seg6:14E8",
+  "dtor": "seg20:018F",
+  "vtable": "850A",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg20:0000",
+   "seg20:0083",
+   "seg20:018F"
+  ],
+  "owned": [
+   true,
+   true,
+   true
+  ]
+ },
+ "cGraphic": {
+  "name": "cGraphic",
+  "size": 20,
+  "base": "cObject",
+  "depth": 2,
+  "desc": "seg6:152A",
+  "dtor": "seg10:1549",
+  "vtable": "8532",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg10:151A",
+   "seg17:0E26",
+   "seg10:1549"
+  ],
+  "owned": [
+   true,
+   false,
+   true
+  ]
+ },
+ "cApr": {
+  "name": "cApr",
+  "size": 132,
+  "base": "cMonth",
+  "depth": 3,
+  "desc": "seg6:156E",
+  "dtor": "seg6:08DA",
+  "vtable": "8566",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg6:072E",
+   "seg6:07C5",
+   "seg6:08DA",
+   "seg15:0C17",
+   "seg15:0D38",
+   "seg15:0FD9",
+   "seg6:0F77",
+   "seg6:09E3",
+   "seg6:0AE1",
+   "seg6:104F",
+   "seg6:10F3"
+  ],
+  "owned": [
+   true,
+   true,
+   true,
+   false,
+   false,
+   false,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "cMonth": {
+  "name": "cMonth",
+  "size": 116,
+  "base": "cObject",
+  "depth": 2,
+  "desc": "seg6:15AE",
+  "dtor": "seg15:09A8",
+  "vtable": "8882",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg15:0000",
+   "seg15:02E1",
+   "seg15:09A8",
+   "seg15:0C17",
+   "seg15:0D38",
+   "seg15:0FD9",
+   "seg15:1026",
+   "seg15:18DA",
+   "seg15:1C24",
+   "seg15:1F25",
+   "seg15:2003"
+  ],
+  "owned": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "cAug": {
+  "name": "cAug",
+  "size": 124,
+  "base": "cMonth",
+  "depth": 3,
+  "desc": "seg6:1D87",
+  "dtor": "seg6:1820",
+  "vtable": "85B2",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg6:15F0",
+   "seg6:166D",
+   "seg6:1820",
+   "seg15:0C17",
+   "seg15:0D38",
+   "seg15:0FD9",
+   "seg6:1B7A",
+   "seg6:1782",
+   "seg6:190D",
+   "seg6:1C2D",
+   "seg6:1C73"
+  ],
+  "owned": [
+   true,
+   true,
+   true,
+   false,
+   false,
+   false,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "cPoint": {
+  "name": "cPoint",
+  "size": 8,
+  "base": "cObject",
+  "depth": 2,
+  "desc": "seg7:09B4",
+  "dtor": "seg7:09F6",
+  "vtable": "85E6",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg17:0E1A",
+   "seg17:0E26",
+   "seg7:09F6"
+  ],
+  "owned": [
+   false,
+   false,
+   true
+  ]
+ },
+ "cCloud": {
+  "name": "cCloud",
+  "size": 50,
+  "base": "cGraphic",
+  "depth": 3,
+  "desc": "seg7:0A46",
+  "dtor": "seg7:0345",
+  "vtable": "85FA",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg7:0000",
+   "seg7:00FB",
+   "seg7:0345"
+  ],
+  "owned": [
+   true,
+   true,
+   true
+  ]
+ },
+ "cCycOver": {
+  "name": "cCycOver",
+  "size": 46,
+  "base": "cGraphic",
+  "depth": 3,
+  "desc": "seg7:14AE",
+  "dtor": "seg7:0F0B",
+  "vtable": "860E",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg7:0D76",
+   "seg7:0DFF",
+   "seg7:0F0B",
+   "seg7:1003",
+   "seg7:105F",
+   "seg7:12AF",
+   "seg7:136B",
+   "seg7:13A8",
+   "seg7:148D"
+  ],
+  "owned": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "cMoon": {
+  "name": "cMoon",
+  "size": 62,
+  "base": "cGraphic",
+  "depth": 3,
+  "desc": "seg8:1B80",
+  "dtor": "seg16:03EB",
+  "vtable": "863A",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg16:0000",
+   "seg16:0125",
+   "seg16:03EB"
+  ],
+  "owned": [
+   true,
+   true,
+   true
+  ]
+ },
+ "cStars": {
+  "name": "cStars",
+  "size": 56,
+  "base": "cTDiss",
+  "depth": 4,
+  "desc": "seg8:1BC0",
+  "dtor": "seg8:1C02",
+  "vtable": "864E",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg21:0B08",
+   "seg21:0C0F",
+   "seg8:1C02",
+   "seg20:0776",
+   "seg20:0D38",
+   "seg20:0E22"
+  ],
+  "owned": [
+   false,
+   false,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "cDec": {
+  "name": "cDec",
+  "size": 160,
+  "base": "cMonth",
+  "depth": 3,
+  "desc": "seg8:1C52",
+  "dtor": "seg8:029C",
+  "vtable": "866E",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg8:0000",
+   "seg8:0117",
+   "seg8:029C",
+   "seg15:0C17",
+   "seg15:0D38",
+   "seg15:0FD9",
+   "seg8:122D",
+   "seg8:0503",
+   "seg8:06F1",
+   "seg8:14EF",
+   "seg8:16CC"
+  ],
+  "owned": [
+   true,
+   true,
+   true,
+   false,
+   false,
+   false,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "cEventTime": {
+  "name": "cEventTime",
+  "size": 18,
+  "base": "cObject",
+  "depth": 2,
+  "desc": "seg8:1DF7",
+  "dtor": "seg8:1E3D",
+  "vtable": "86A2",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg17:0E1A",
+   "seg17:0E26",
+   "seg8:1E3D"
+  ],
+  "owned": [
+   false,
+   false,
+   true
+  ]
+ },
+ "cSStar": {
+  "name": "cSStar",
+  "size": 64,
+  "base": "cCycOver",
+  "depth": 4,
+  "desc": "seg9:1A2D",
+  "dtor": "seg9:1A6F",
+  "vtable": "86B6",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg20:023A",
+   "seg7:0DFF",
+   "seg9:1A6F",
+   "seg7:1003",
+   "seg20:02FB",
+   "seg20:05B0",
+   "seg20:069E",
+   "seg7:13A8",
+   "seg7:148D"
+  ],
+  "owned": [
+   true,
+   false,
+   true,
+   false,
+   true,
+   true,
+   true,
+   false,
+   false
+  ]
+ },
+ "cFeb": {
+  "name": "cFeb",
+  "size": 144,
+  "base": "cMonth",
+  "depth": 3,
+  "desc": "seg9:1ABF",
+  "dtor": "seg9:09C6",
+  "vtable": "86E2",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg9:07EC",
+   "seg9:08AD",
+   "seg9:09C6",
+   "seg15:0C17",
+   "seg15:0D38",
+   "seg15:0FD9",
+   "seg9:1456",
+   "seg9:0B65",
+   "seg9:0CDB",
+   "seg9:160E",
+   "seg9:1740"
+  ],
+  "owned": [
+   true,
+   true,
+   true,
+   false,
+   false,
+   false,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "cNov": {
+  "name": "cNov",
+  "size": 136,
+  "base": "cMonth",
+  "depth": 3,
+  "desc": "seg10:0B36",
+  "dtor": "seg17:0132",
+  "vtable": "8716",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg17:0000",
+   "seg17:0087",
+   "seg17:0132",
+   "seg15:0C17",
+   "seg15:0D38",
+   "seg15:0FD9",
+   "seg17:0943",
+   "seg17:026D",
+   "seg17:03A7",
+   "seg17:0A74",
+   "seg17:0B63"
+  ],
+  "owned": [
+   true,
+   true,
+   true,
+   false,
+   false,
+   false,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "cOct": {
+  "name": "cOct",
+  "size": 148,
+  "base": "cMonth",
+  "depth": 3,
+  "desc": "seg10:0B76",
+  "dtor": "seg18:01E8",
+  "vtable": "874A",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg18:0000",
+   "seg18:00CF",
+   "seg18:01E8",
+   "seg15:0C17",
+   "seg15:0D38",
+   "seg15:0FD9",
+   "seg18:0DD5",
+   "seg18:03B9",
+   "seg18:054D",
+   "seg18:0FA7",
+   "seg18:110B"
+  ],
+  "owned": [
+   true,
+   true,
+   true,
+   false,
+   false,
+   false,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "cSep": {
+  "name": "cSep",
+  "size": 150,
+  "base": "cMonth",
+  "depth": 3,
+  "desc": "seg10:0BB6",
+  "dtor": "seg19:0D18",
+  "vtable": "877E",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg19:0AA6",
+   "seg19:0B93",
+   "seg19:0D18",
+   "seg15:0C17",
+   "seg15:0D38",
+   "seg15:0FD9",
+   "seg19:18FC",
+   "seg19:0EE9",
+   "seg19:107D",
+   "seg19:1AC7",
+   "seg19:1C0E"
+  ],
+  "owned": [
+   true,
+   true,
+   true,
+   false,
+   false,
+   false,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "cJul": {
+  "name": "cJul",
+  "size": 140,
+  "base": "cMonth",
+  "depth": 3,
+  "desc": "seg10:0BF6",
+  "dtor": "seg12:0254",
+  "vtable": "87B2",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg12:0000",
+   "seg12:00D1",
+   "seg12:0254",
+   "seg15:0C17",
+   "seg15:0D38",
+   "seg15:0FD9",
+   "seg12:0BBD",
+   "seg12:03C1",
+   "seg12:0519",
+   "seg12:0D93",
+   "seg12:0E7A"
+  ],
+  "owned": [
+   true,
+   true,
+   true,
+   false,
+   false,
+   false,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "cJun": {
+  "name": "cJun",
+  "size": 124,
+  "base": "cMonth",
+  "depth": 3,
+  "desc": "seg10:0C36",
+  "dtor": "seg12:12E0",
+  "vtable": "87E6",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg12:11D6",
+   "seg12:1235",
+   "seg12:12E0",
+   "seg15:0C17",
+   "seg15:0D38",
+   "seg15:0FD9",
+   "seg12:1702",
+   "seg12:138B",
+   "seg12:146B",
+   "seg12:1731",
+   "seg12:1790"
+  ],
+  "owned": [
+   true,
+   true,
+   true,
+   false,
+   false,
+   false,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "cMay": {
+  "name": "cMay",
+  "size": 148,
+  "base": "cMonth",
+  "depth": 3,
+  "desc": "seg10:0C76",
+  "dtor": "seg14:0270",
+  "vtable": "881A",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg14:0000",
+   "seg14:00ED",
+   "seg14:0270",
+   "seg14:04A3",
+   "seg15:0D38",
+   "seg15:0FD9",
+   "seg14:0E4E",
+   "seg14:0441",
+   "seg14:060F",
+   "seg14:1026",
+   "seg14:1171"
+  ],
+  "owned": [
+   true,
+   true,
+   true,
+   true,
+   false,
+   false,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "cMar": {
+  "name": "cMar",
+  "size": 144,
+  "base": "cMonth",
+  "depth": 3,
+  "desc": "seg10:0CB6",
+  "dtor": "seg13:01DA",
+  "vtable": "884E",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg13:0000",
+   "seg13:00C1",
+   "seg13:01DA",
+   "seg15:0C17",
+   "seg15:0D38",
+   "seg15:0FD9",
+   "seg13:0C7F",
+   "seg13:0379",
+   "seg13:04EF",
+   "seg13:0E67",
+   "seg13:0F99"
+  ],
+  "owned": [
+   true,
+   true,
+   true,
+   false,
+   false,
+   false,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "cJan": {
+  "name": "cJan",
+  "size": 156,
+  "base": "cMonth",
+  "depth": 3,
+  "desc": "seg10:0CF6",
+  "dtor": "seg11:0202",
+  "vtable": "88B6",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg11:0000",
+   "seg11:00EB",
+   "seg11:0202",
+   "seg15:0C17",
+   "seg15:0D38",
+   "seg15:0FD9",
+   "seg11:1070",
+   "seg11:0437",
+   "seg11:0607",
+   "seg11:1292",
+   "seg11:145E"
+  ],
+  "owned": [
+   true,
+   true,
+   true,
+   false,
+   false,
+   false,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "cFirewrk": {
+  "name": "cFirewrk",
+  "size": 48,
+  "base": "cCycOver",
+  "depth": 4,
+  "desc": "seg12:1142",
+  "dtor": "seg12:1186",
+  "vtable": "88EA",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg7:0D76",
+   "seg7:0DFF",
+   "seg12:1186",
+   "seg10:134A",
+   "seg7:105F",
+   "seg10:1454",
+   "seg7:136B",
+   "seg7:13A8",
+   "seg7:148D"
+  ],
+  "owned": [
+   false,
+   false,
+   true,
+   true,
+   false,
+   true,
+   false,
+   false,
+   false
+  ]
+ },
+ "cTMOver": {
+  "name": "cTMOver",
+  "size": 32,
+  "base": "cTOver",
+  "depth": 4,
+  "desc": "seg13:1294",
+  "dtor": "seg21:1B6B",
+  "vtable": "8916",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg21:1B3C",
+   "seg22:007D",
+   "seg21:1B6B",
+   "seg21:1BE7",
+   "seg21:1C2B"
+  ],
+  "owned": [
+   true,
+   false,
+   true,
+   true,
+   true
+  ]
+ },
+ "cRgn": {
+  "name": "cRgn",
+  "size": 6,
+  "base": "cObject",
+  "depth": 2,
+  "desc": "seg15:21E4",
+  "dtor": "seg25:0311",
+  "vtable": "8932",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg25:02C8",
+   "seg25:02F1",
+   "seg25:0311"
+  ],
+  "owned": [
+   true,
+   true,
+   true
+  ]
+ },
+ "cCycleEventList": {
+  "name": "cCycleEventList",
+  "size": 12,
+  "base": "cList",
+  "depth": 3,
+  "desc": "seg15:2224",
+  "dtor": "seg15:23D0",
+  "vtable": "8946",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg12:1868",
+   "seg12:18C7",
+   "seg15:23D0",
+   "seg12:1A91"
+  ],
+  "owned": [
+   false,
+   false,
+   true,
+   false
+  ]
+ },
+ "cEventWorkList": {
+  "name": "cEventWorkList",
+  "size": 14,
+  "base": "cWorkList",
+  "depth": 3,
+  "desc": "seg15:226E",
+  "dtor": "seg15:2464",
+  "vtable": "897A",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg22:066E",
+   "seg22:06E0",
+   "seg15:2464",
+   "seg8:1CB6",
+   "seg8:1DCF"
+  ],
+  "owned": [
+   false,
+   false,
+   true,
+   true,
+   true
+  ]
+ },
+ "cFader": {
+  "name": "cFader",
+  "size": 36,
+  "base": "cObject",
+  "depth": 2,
+  "desc": "seg15:22B8",
+  "dtor": "seg15:24B4",
+  "vtable": "8996",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg17:0E1A",
+   "seg17:0E26",
+   "seg15:24B4"
+  ],
+  "owned": [
+   false,
+   false,
+   true
+  ]
+ },
+ "cColorCycleList": {
+  "name": "cColorCycleList",
+  "size": 22,
+  "base": "cObject",
+  "depth": 2,
+  "desc": "seg15:22FA",
+  "dtor": "seg22:122D",
+  "vtable": "89AA",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg22:1120",
+   "seg22:118B",
+   "seg22:122D"
+  ],
+  "owned": [
+   true,
+   true,
+   true
+  ]
+ },
+ "cColorTable": {
+  "name": "cColorTable",
+  "size": 8,
+  "base": "cObject",
+  "depth": 2,
+  "desc": "seg15:2344",
+  "dtor": "seg24:1917",
+  "vtable": "89BE",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg24:18BA",
+   "seg24:18E9",
+   "seg24:1917"
+  ],
+  "owned": [
+   true,
+   true,
+   true
+  ]
+ },
+ "cColorList": {
+  "name": "cColorList",
+  "size": 12,
+  "base": "cList",
+  "depth": 3,
+  "desc": "seg15:238A",
+  "dtor": "seg15:2504",
+  "vtable": "89D2",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg12:1868",
+   "seg12:18C7",
+   "seg15:2504",
+   "seg12:1A91"
+  ],
+  "owned": [
+   false,
+   false,
+   true,
+   false
+  ]
+ },
+ "cWorkList": {
+  "name": "cWorkList",
+  "size": 14,
+  "base": "cObject",
+  "depth": 2,
+  "desc": "seg15:2420",
+  "dtor": "seg22:0794",
+  "vtable": "895E",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg22:066E",
+   "seg22:06E0",
+   "seg22:0794",
+   "seg22:0946",
+   "seg22:095E"
+  ],
+  "owned": [
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "cPointList": {
+  "name": "cPointList",
+  "size": 14,
+  "base": "cWorkList",
+  "depth": 3,
+  "desc": "seg16:0B94",
+  "dtor": "seg16:0BDA",
+  "vtable": "89EA",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg22:066E",
+   "seg22:06E0",
+   "seg16:0BDA",
+   "seg18:1A62",
+   "seg18:1B7B"
+  ],
+  "owned": [
+   false,
+   false,
+   true,
+   true,
+   true
+  ]
+ },
+ "cCycNM": {
+  "name": "cCycNM",
+  "size": 46,
+  "base": "cCycOver",
+  "depth": 4,
+  "desc": "seg18:145B",
+  "dtor": "seg18:149D",
+  "vtable": "8A06",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg7:0D76",
+   "seg7:0DFF",
+   "seg18:149D",
+   "seg7:1003",
+   "seg7:0AAC",
+   "seg7:12AF",
+   "seg7:136B",
+   "seg7:0D14",
+   "seg7:148D"
+  ],
+  "owned": [
+   false,
+   false,
+   true,
+   false,
+   true,
+   false,
+   false,
+   true,
+   false
+  ]
+ },
+ "cColorInfo": {
+  "name": "cColorInfo",
+  "size": 14,
+  "base": "cObject",
+  "depth": 2,
+  "desc": "seg18:19A7",
+  "dtor": "seg18:19ED",
+  "vtable": "8A32",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg18:14EE",
+   "seg17:0E26",
+   "seg18:19ED"
+  ],
+  "owned": [
+   true,
+   false,
+   true
+  ]
+ },
+ "cDissolve": {
+  "name": "cDissolve",
+  "size": 46,
+  "base": "cObject",
+  "depth": 2,
+  "desc": "seg21:1AF7",
+  "dtor": "seg22:1F46",
+  "vtable": "8A46",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg22:1F06",
+   "seg22:1F26",
+   "seg22:1F46"
+  ],
+  "owned": [
+   true,
+   true,
+   true
+  ]
+ },
+ "cCycleEvent": {
+  "name": "cCycleEvent",
+  "size": 10,
+  "base": "cObject",
+  "depth": 2,
+  "desc": "seg22:0C3C",
+  "dtor": "seg22:0C82",
+  "vtable": "8A5A",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg17:0E1A",
+   "seg17:0E26",
+   "seg22:0C82"
+  ],
+  "owned": [
+   false,
+   false,
+   true
+  ]
+ },
+ "cColorCycleInfo": {
+  "name": "cColorCycleInfo",
+  "size": 22,
+  "base": "cObject",
+  "depth": 2,
+  "desc": "seg22:10D6",
+  "dtor": "seg22:0E71",
+  "vtable": "8A6E",
+  "vt_header": [
+   0,
+   0
+  ],
+  "methods": [
+   "seg22:0D52",
+   "seg22:0DCF",
+   "seg22:0E71"
+  ],
+  "owned": [
+   true,
+   true,
+   true
+  ]
+ }
+}
