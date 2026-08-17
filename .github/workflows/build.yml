@@ -33,8 +33,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev \
-            libxfixes-dev libxss-dev libwayland-dev libxkbcommon-dev \
-            libdecor-0-dev libasound2-dev libpulse-dev ninja-build
+            libxfixes-dev libxss-dev libxtst-dev libxrender-dev \
+            libwayland-dev libdecor-0-dev libxkbcommon-dev \
+            libgl1-mesa-dev libegl1-mesa-dev libdbus-1-dev libudev-dev \
+            libasound2-dev libpulse-dev ninja-build
 
       - uses: hendrikmuhs/ccache-action@v1
         with:

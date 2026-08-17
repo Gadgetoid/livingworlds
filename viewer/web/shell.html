@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Living Worlds</title>
+<style>
+  :root { color-scheme: dark; }
+  body {
+    margin: 0; background: #121216; color: #d8d8e0;
+    font: 14px/1.5 ui-sans-serif, system-ui, sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  #pick {
+    width: 100%; box-sizing: border-box; padding: 18px 20px;
+    background: #17171d; border-bottom: 1px solid #2a2a34;
+  }
+  #pick h1 { margin: 0 0 4px; font-size: 15px; letter-spacing: .08em; }
+  #pick p { margin: 0 0 10px; color: #8b8b99; max-width: 60ch; }
+  #drop {
+    border: 1px dashed #3a3a48; border-radius: 6px; padding: 14px;
+    max-width: 60ch; transition: border-color .15s, background .15s;
+  }
+  #drop.over { border-color: #78c8ff; background: #1b2430; }
+  #status { margin-top: 8px; color: #8b8b99; }
+  #status.bad { color: #ffb4b4; }
+  #status.warn { color: #ffd67a; }
+  canvas { display: block; background: #000; }
+  canvas:focus { outline: none; }
+</style>
+</head>
+<body>
+
+<div id="pick">
+  <h1>LIVING WORLDS</h1>
+  <p>A C++ reimplementation of Seize The Day's Living Worlds. Original art by
+     Mark Ferrari. The art pack is not distributed here: supply your own
+     <code>LVNGWRLD.ART</code> from the screensaver or the Seize The Day app. It
+     stays in the browser and is never uploaded.</p>
+  <div id="drop">
+    <input type="file" id="file" accept=".ART,.art">
+    <div id="status">Waiting for LVNGWRLD.ART.</div>
+  </div>
+</div>
+
+<canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+
+<script>
+const statusEl = document.getElementById('status');
+const dropEl = document.getElementById('drop');
+const pickEl = document.getElementById('pick');
+
+// SDL looks the canvas up by this name.
+var Module = {
+  canvas: (() => document.getElementById('canvas'))(),
+  print: (t) => console.log(t),
+  printErr: (t) => console.warn(t),
+};
+
+function say(text, cls) {
+  statusEl.textContent = text;
+  statusEl.className = cls || '';
+}
+
+// The expected digest, checked here as well as in the C++, which puts a useful
+// message on screen before the engine ever sees the bytes.
+const EXPECTED =
+  '4e64fc1b17275669f65da52aa4a3b2e4a69358bcd07cabd7bd12177e93513e17';
+
+async function load(file) {
+  say('Reading ' + file.name + '...');
+  const buf = await file.arrayBuffer();
+
+  const digest = await crypto.subtle.digest('SHA-256', buf);
+  const hex = [...new Uint8Array(digest)]
+    .map(b => b.toString(16).padStart(2, '0')).join('');
+
+  Module.FS.writeFile('/art.dat', new Uint8Array(buf));
+  const rc = Module.ccall('lw_open_art', 'number', ['string'], ['/art.dat']);
+
+  if (rc === 1) {
+    say('That file did not open as an .ART.', 'bad');
+    return;
+  }
+  if (hex !== EXPECTED) {
+    say('Loaded, but this is not the .ART the port was read against. '
+        + 'sha256 ' + hex.slice(0, 16) + '...', 'warn');
+  } else {
+    say('Loaded ' + file.name + '.');
+    pickEl.style.display = 'none';
+  }
+  document.getElementById('canvas').focus();
+}
+
+document.getElementById('file').addEventListener('change', e => {
+  if (e.target.files.length) load(e.target.files[0]);
+});
+
+for (const type of ['dragenter', 'dragover']) {
+  dropEl.addEventListener(type, e => {
+    e.preventDefault();
+    dropEl.classList.add('over');
+  });
+}
+for (const type of ['dragleave', 'drop']) {
+  dropEl.addEventListener(type, e => {
+    e.preventDefault();
+    dropEl.classList.remove('over');
+  });
+}
+dropEl.addEventListener('drop', e => {
+  if (e.dataTransfer.files.length) load(e.dataTransfer.files[0]);
+});
+</script>
+{{{ SCRIPT }}}
+</body>
+</html>
