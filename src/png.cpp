@@ -2,6 +2,7 @@
 // dependency on zlib. Only used by the tools.
 #include "lw/png.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 

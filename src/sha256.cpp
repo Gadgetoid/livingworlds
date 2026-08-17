@@ -1,5 +1,6 @@
 #include "lw/sha256.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
