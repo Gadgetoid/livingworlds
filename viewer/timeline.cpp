@@ -23,6 +23,47 @@ constexpr std::uint32_t kTickSteps[] = {60,       300,      900,       1800,
                                         3600,     3 * 3600, 6 * 3600,  12 * 3600,
                                         86400,    5 * 86400};
 
+// ADDITION. Moments worth watching that section 9 does not name.
+//
+// Held as a date and a time, which keeps the table readable.
+//
+// The strip draws these in a colour of their own, so none is passed off as one
+// of the file's Time Travel Tips.
+struct Pick {
+    int month, day, hour, minute;
+    const char* title;
+    // The end, left zero for a moment. `endDay` is a day of the month, so a span
+    // can run past midnight.
+    int endDay = 0, endHour = 0, endMinute = 0;
+};
+constexpr Pick kPicks[] = {
+    // Seven cSStar bursts between 21:10 and 21:55, the only kind 19 events in
+    // January.
+    { 1, 17, 21, 10, "Blink and you'll miss it",  17, 21, 55},
+    { 2, 29,  8,  0, "Frosty Leap Day"},
+    { 3, 15, 12, 10, "End of a Rainy Morning"},
+    { 4, 17,  9,  0, "Morning Rain"},
+    { 4, 23, 22, 53, "Drifting Orb"},
+    { 5, 28, 19, 45, "Summer Dusk"},
+    { 7, 21,  5, 30, "Cloudy Morning"},
+    { 8, 21, 23, 30, "Moonlit Night"},
+    { 9, 26,  6, 15, "Distant Cumulonimbus"},
+    { 9, 29, 17,  0, "Shepherd's Delight"},
+    {10, 20, 18,  0, "Sunset"},
+    // One kind 4 cTDiss, arg 338400. The end here is the expiry.
+    {10, 21, 13, 15, "Three days of rain",        25, 11, 15},
+    {11,  5, 23, 30, "Rain Upon The Lake"},
+    {12, 11,  8, 30, "Sunny Winter Morning"},
+    // Three kind 40 events, objects 12080, 12081 and 12082: a bare tree, then
+    // lights and baubles, then the full dressing. The span is the progression;
+    // the last stage then holds until kind 45 takes over at 04:30.
+    {12, 19, 18, 30, "Decorating the tree",       19, 20, 30},
+    // Two kind 9 cTDiss events at 06:30, objects 12100 and 12101, arg 16200. The
+    // almanac's "Winter Snow Begins" names 5pm on the 24th, a day and a half
+    // after the snow is down.
+    {12, 23,  6, 30, "The first snow",             23, 11,  0},
+};
+
 float Ui() { return ImGui::GetFontSize() / 13.0f; }
 
 void SplitTime(double t, int& day, int& hh, int& mm, int& ss) {
@@ -58,11 +99,24 @@ void Timeline::Load(lw::Scene& scene, lw::cArtFile& art, int month) {
     curve_ = scene.ColorCurve(kCurveStep);
     span_ = scene.Span();
 
-    tips_.clear();
+    marks_.clear();
     if (const lw::ArtRecord* rec = art.Find(9, lw::AlmanacTextId(month))) {
         const auto text = art.Load(*rec);
-        tips_ = lw::ParseAlmanac(text.data(), text.size(), month);
+        for (const lw::AlmanacMoment& t : lw::ParseAlmanac(text.data(), text.size(), month))
+            marks_.push_back(Marker{t.start, t.end, t.title, false});
     }
+    for (const Pick& p : kPicks) {
+        if (p.month != month) continue;
+        const std::uint32_t at = static_cast<std::uint32_t>(
+            (p.day - 1) * 86400 + p.hour * 3600 + p.minute * 60);
+        const std::uint32_t end =
+            p.endDay ? static_cast<std::uint32_t>((p.endDay - 1) * 86400 +
+                                                  p.endHour * 3600 + p.endMinute * 60)
+                     : at;
+        marks_.push_back(Marker{at, std::max(at, end), p.title, true});
+    }
+    std::sort(marks_.begin(), marks_.end(),
+              [](const Marker& a, const Marker& b) { return a.start < b.start; });
 
     moons_.clear();
     for (const auto& m : scene.Moons()) moons_.push_back(Transit{m.start, m.end});
@@ -71,8 +125,8 @@ void Timeline::Load(lw::Scene& scene, lw::cArtFile& art, int month) {
     viewStart_ = 0.0;
 }
 
-// Averaged across the pixel rather than sampled at its left edge: at the month
-// zoom one pixel is three quarters of an hour and nearest sampling makes every
+// Averaged across the pixel rather than sampled at its left edge. At the month
+// zoom one pixel is three quarters of an hour, where nearest sampling makes every
 // sunrise flicker as the strip resizes.
 unsigned Timeline::BandColor(double a, double b) const {
     if (curve_.empty()) return IM_COL32(38, 38, 44, 255);
@@ -156,41 +210,50 @@ void Timeline::DrawStrip(const Rect& r, bool detail, bool hoverable,
                           IM_COL32(226, 222, 178, 220), 2.0f * ui);
     }
 
-    // Almanac markers. A span gets a bar across the band as well, because the
-    // ones that have an end are the ones worth watching for their whole length.
+    // The named moments. Amber is section 9, blue an addition from kPicks.
+    //
+    // A moment with an end gets a bar across the band as well: the ones carrying
+    // a span are worth watching for all of it.
     const ImVec2 mouse = ImGui::GetIO().MousePos;
     const bool over = hoverable && mouse.x >= r.x0 && mouse.x <= r.x1 &&
                       mouse.y >= r.y0 && mouse.y <= r.y1;
-    const lw::AlmanacMoment* hovered = nullptr;
+    const Marker* hovered = nullptr;
     float hoveredDist = 9.0f * ui;
-    for (const lw::AlmanacMoment& m : tips_) {
+    for (const Marker& m : marks_) {
         if (m.end < r.t0 || m.start > r.t1) continue;
+        const ImU32 line = m.added ? IM_COL32(120, 200, 255, 200)
+                                   : IM_COL32(255, 214, 120, 200);
+        const ImU32 head = m.added ? IM_COL32(120, 200, 255, 255)
+                                   : IM_COL32(255, 214, 120, 255);
         const float x = r.X(m.start);
         if (m.Length()) {
             dl->AddRectFilled(ImVec2(x, r.y0), ImVec2(r.X(m.end), bandBot),
-                              IM_COL32(255, 214, 120, 60));
+                              m.added ? IM_COL32(120, 200, 255, 60)
+                                      : IM_COL32(255, 214, 120, 60));
         }
-        dl->AddLine(ImVec2(x, r.y0), ImVec2(x, tipTop), IM_COL32(255, 214, 120, 200));
+        dl->AddLine(ImVec2(x, r.y0), ImVec2(x, tipTop), line);
         const float k = 4.0f * ui;
         dl->AddTriangleFilled(ImVec2(x - k, tipTop), ImVec2(x + k, tipTop),
-                              ImVec2(x, tipTop + k * 1.6f),
-                              IM_COL32(255, 214, 120, 255));
+                              ImVec2(x, tipTop + k * 1.6f), head);
         if (over && std::fabs(mouse.x - x) < hoveredDist) {
             hoveredDist = std::fabs(mouse.x - x);
             hovered = &m;
         }
     }
 
-    // Titles on the detail strip, where there is room for them.
+    // Titles on the detail strip, where there is room for them. Walking the
+    // merged list in time order keeps a title from landing on the one before it.
     if (detail) {
         float used = r.x0;
-        for (const lw::AlmanacMoment& m : tips_) {
+        for (const Marker& m : marks_) {
             if (m.end < r.t0 || m.start > r.t1) continue;
             const float x = r.X(m.start) + 6.0f * ui;
             if (x < used) continue;
             const ImVec2 size = ImGui::CalcTextSize(m.title.c_str());
             if (x + size.x > r.x1) continue;
-            dl->AddText(ImVec2(x, tipTop), IM_COL32(255, 226, 160, 255),
+            dl->AddText(ImVec2(x, tipTop),
+                        m.added ? IM_COL32(170, 215, 255, 255)
+                                : IM_COL32(255, 226, 160, 255),
                         m.title.c_str());
             used = x + size.x + 8.0f * ui;
         }
@@ -217,6 +280,7 @@ void Timeline::DrawStrip(const Rect& r, bool detail, bool hoverable,
             ImGui::TextDisabled("%s, %u min", at, hovered->Length() / 60);
         else
             ImGui::TextDisabled("%s", at);
+        ImGui::TextDisabled("%s", hovered->added ? "added" : "Time Travel Tips");
         ImGui::EndTooltip();
     }
 }
@@ -259,6 +323,36 @@ Timeline::Action Timeline::Draw(double& when, int month) {
             viewSpan_ = z.span > 0 ? z.span : span;
             viewStart_ = when - viewSpan_ * 0.5;
         }
+    }
+
+    // Skip to the next or previous named moment. Right-aligned, which keeps them
+    // in place as the month name and the clock change width.
+    {
+        const ImGuiStyle& style = ImGui::GetStyle();
+        const float pair = ImGui::CalcTextSize("|<").x + ImGui::CalcTextSize(">|").x +
+                           style.FramePadding.x * 4.0f + style.ItemSpacing.x;
+        const Marker* prev = nullptr;
+        const Marker* next = nullptr;
+        for (const Marker& m : marks_) {
+            if (m.start + 1 < when) prev = &m;
+            else if (m.start > when + 1 && !next) next = &m;
+        }
+        ImGui::SameLine(ImGui::GetContentRegionMax().x - pair);
+        ImGui::BeginDisabled(!prev);
+        if (ImGui::SmallButton("|<") && prev) {
+            when = prev->start;
+            act.scrubbed = true;
+        }
+        ImGui::EndDisabled();
+        if (ImGui::IsItemHovered() && prev) ImGui::SetTooltip("%s", prev->title.c_str());
+        ImGui::SameLine();
+        ImGui::BeginDisabled(!next);
+        if (ImGui::SmallButton(">|") && next) {
+            when = next->start;
+            act.scrubbed = true;
+        }
+        ImGui::EndDisabled();
+        if (ImGui::IsItemHovered() && next) ImGui::SetTooltip("%s", next->title.c_str());
     }
 
     const float w = ImGui::GetContentRegionAvail().x;

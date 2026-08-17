@@ -31,7 +31,6 @@ namespace {
 const char* kMonths[12] = {"January", "February", "March", "April", "May",
                            "June", "July", "August", "September", "October",
                            "November", "December"};
-const int kMonthDays[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
 #endif
 const float kPanelWidth = 340.0f;
 
@@ -325,7 +324,10 @@ void DrawPanel(App& app) {
         int m = app.month - 1;
         if (ImGui::Combo("Scene", &m, kMonths, 12)) app.GoToMonth(m + 1);
         bool moved = false;
-        moved |= ImGui::SliderInt("Day", &day, 1, kMonthDays[app.month - 1]);
+        // Off the palette timeline, not a civil calendar. February runs to the
+        // 29th here.
+        const int days = static_cast<int>(app.scene.Span() / 86400) + 1;
+        moved |= ImGui::SliderInt("Day", &day, 1, days);
         moved |= ImGui::SliderInt("Hour", &hh, 0, 23);
         moved |= ImGui::SliderInt("Minute", &mm, 0, 59);
         moved |= ImGui::SliderInt("Second", &ss, 0, 59);

@@ -221,8 +221,8 @@ month 12:  391 events, monotonic, span 30.8 days, 10 kinds
 ```
 
 Every stream is time-ordered, and every span matches its calendar month: 31 days
-for January, March, May, August and October, 30 for April, June and September,
-with February short. Times land on five-minute boundaries. That is as strong a
+for January, March, May, August and October, 30 for April, June and September.
+February runs 29, so the file is set in a leap year. Times land on five-minute boundaries. That is as strong a
 confirmation of both the time base and the record layout as the file can give.
 
 Section 6 ids are `month * 1000`.

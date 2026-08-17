@@ -1,11 +1,12 @@
 // The scrub bar under the scene: the whole month, and a zoomable window into it.
 //
-// Everything drawn on them is measured. The day and night band is
-// Scene::ColorCurve. The moon bars are the spans of the cMoon effects the month
-// spawns. The markers are the Time Travel Tips out of section 9.
+// The day and night band is Scene::ColorCurve. The moon bars are the spans of the
+// cMoon effects the month spawns. The markers are the Time Travel Tips out of
+// section 9, plus the added ones in kPicks, which carry their own colour.
 #pragma once
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "lw/almanac.hpp"
@@ -38,6 +39,17 @@ private:
         std::uint32_t end = 0;
     };
 
+    // A moment named on the strip. `added` marks one that section 9 does not
+    // carry, which is drawn in a colour of its own.
+    struct Marker {
+        std::uint32_t start = 0;
+        std::uint32_t end = 0;
+        std::string title;
+        bool added = false;
+
+        std::uint32_t Length() const { return end > start ? end - start : 0; }
+    };
+
     // A strip's screen rect and the span of scene time laid across it.
     struct Rect {
         float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
@@ -55,7 +67,7 @@ private:
     void DrawStrip(const Rect& r, bool detail, bool hoverable, double when) const;
 
     std::vector<lw::PaletteEntry> curve_;
-    std::vector<lw::AlmanacMoment> tips_;
+    std::vector<Marker> marks_;
     std::vector<Transit> moons_;
     std::uint32_t span_ = 0;
     double viewStart_ = 0.0;
