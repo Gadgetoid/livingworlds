@@ -1,12 +1,25 @@
 #!/bin/sh
 # Renders the proof set. Jobs are independent, so they run in parallel.
 #
-#   video/monthNN.mp4   a whole month, 5 minutes of scene time per frame at 60fps.
+#   video/monthNN.mp4   a whole month at one minute of video per scene day, which
+#                       is 24 seconds of scene time per frame at 60fps. A 31-day
+#                       month is 31 minutes.
+#
 #                       Each frame is an exposure, not an instant: six sub-samples
-#                       across the five minutes are averaged, so a one-second
+#                       across the 24 seconds are averaged, so a one-second
 #                       lightning flash reads as a faint brightening rather than a
 #                       full-strength frame, and a ninety-second cloud does not
 #                       strobe on for exactly one frame.
+#
+#                       This used to be 5 minutes of scene time per frame, and at
+#                       that compression anything that moves averages itself away.
+#                       Measured on August's school of fish, comparing a lapse
+#                       frame against the same moment with the overlay layer off:
+#                       at 300s the fish peaked 34 levels above the background,
+#                       at 24s it peaks 66 across half again as many pixels. The
+#                       sub-samples are 4 seconds apart instead of 50, so a fish
+#                       leaves six overlapping ghosts rather than six unrelated
+#                       positions.
 #   clips/NN-name.mp4   one moment from the almanac, framed by tools/artplan and
 #                       configured by tools/clips.tsv.
 #
@@ -53,12 +66,13 @@ emit_clip() {  # emit_clip <outfile> <log> <month> <start> <dur> <step> <samples
     "$chain" "$fade" "$outf" "$outf" "$outf" >> "$JOBFILE"
 }
 
-# ONLY=clips skips the twelve month timelapses, which are the slow half of a
-# run and rarely the thing being iterated on.
-if [ "${ONLY:-all}" != "clips" ]; then
+# The twelve month timelapses are off by default. At one minute of video per
+# scene day they are 111,600 frames each and they are an end product, not a
+# diagnostic: the clips are what you iterate on. WITH=months turns them on.
+if [ "${WITH:-clips}" = "months" ] || [ "${WITH:-clips}" = "all" ]; then
   for m in 1 2 3 4 5 6 7 8 9 10 11 12; do
     n=$(printf %02d "$m")
-    emit "$OUT/video/month$n.mp4" "$OUT/video/month$n.log" 60 "$m" lapse 300 6
+    emit "$OUT/video/month$n.mp4" "$OUT/video/month$n.log" 60 "$m" lapse 24 6
   done
 fi
 

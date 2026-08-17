@@ -29,7 +29,9 @@ def main():
     card = Image.new('RGBA', (width, height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(card)
 
-    small, large = font(height // 40), font(height // 24)
+    # Sized so the longest event name in the almanac, "Beginning of an Ocean
+    # Rain Storm", still clears the right-hand edge.
+    small, large = font(height // 52), font(height // 32)
     pad = height // 60
     wm = draw.textbbox((0, 0), month.upper(), font=small)
     we = draw.textbbox((0, 0), event, font=large)

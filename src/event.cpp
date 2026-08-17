@@ -73,8 +73,14 @@ std::vector<ColorKey> ParseColorKeys(const std::uint8_t* data, std::size_t size)
         k.time = r.U32();
         out.push_back(k);
     }
-    std::stable_sort(out.begin(), out.end(),
-                     [](const ColorKey& a, const ColorKey& b) { return a.time < b.time; });
+    // Not sorted. cMonth::BuildPaletteForTime (seg15:1140) walks this list in
+    // file order and stops at the first key whose time is at or after `now`, so
+    // a key stored out of order is one the engine can never select: the walk
+    // has already stopped at something later. Sorting the list on load hands
+    // those keys back, which is a different palette timeline from the one the
+    // binary reads. March, April, August and October each store a few keys a
+    // half-day out of place, and this is the only thing that decides whether
+    // they are reachable.
     return out;
 }
 
@@ -92,8 +98,12 @@ std::vector<CycleEvent> ParseCycleEvents(const std::uint8_t* data, std::size_t s
         e.time = r.U32();
         out.push_back(e);
     }
-    std::stable_sort(out.begin(), out.end(),
-                     [](const CycleEvent& a, const CycleEvent& b) { return a.time < b.time; });
+    // Not sorted, for the same reason the palette timeline is not.
+    // cCycleEventList::SetAt (seg22:0AF4) and NextTimeAfter (seg22:0BA3) both
+    // walk this list in file order, so an entry stored out of order is one the
+    // walk steps past. March stores five that way and October one; sorting them
+    // installs cycling sets the engine never installs, and every band offset and
+    // every cCycOver effect in those two months moves with it.
     return out;
 }
 
@@ -102,7 +112,10 @@ std::vector<CycleEvent> ParseCycleEvents(const std::uint8_t* data, std::size_t s
 std::uint16_t CycleSetAt(const std::vector<CycleEvent>& events, std::uint32_t t) {
     const CycleEvent* hit = nullptr;
     for (const CycleEvent& e : events) {
-        if (e.time > t) break;
+        // seg22:0B62. With nothing at or before `t` the walk falls through to
+        // the entry it stopped on, so a time before the first entry gets the
+        // first entry's set and not "no set".
+        if (e.time > t) return hit ? hit->set : e.set;
         hit = &e;
     }
     return hit ? hit->set : 0xFFFF;

@@ -4,7 +4,7 @@ month	start	end	mode	loop	crop	at	step	title	event
 1	1756800	-	1x	auto	-	-	-	January	Small Visitor
 1	2628000	-	1x	yes	-	-	-	January	Snow Storm
 2	283500	-	lapse	auto	-	-	-	February	Sunrise
-2	468000	-	lapse	auto	-	-	-	February	Snow Storm
+2	468000	-	1x	auto	-	-	-	February	Snow Storm
 2	752400	-	lapse	auto	-	-	-	February	Sunset
 2	1195200	-	1x	yes	-	-	-	February	Aurora Borealis
 3	7200	-	1x	yes	-	-	-	March	March Night Sky with Milky Way
@@ -17,30 +17,30 @@ month	start	end	mode	loop	crop	at	step	title	event
 4	162000	-	1x	yes	-	-	-	April	Night Rain
 5	111600	-	1x	yes	-	-	-	May	Waterfall Rainbow
 5	986400	-	1x	yes	-	-	-	May	Summer Rain Storm
-5	1375200	-	1x	auto	-	-	-	May	Night Watchman Makes His Rounds
+5	1375200	-	1x	auto	-	1375215	1	May	Night Watchman Makes His Rounds
 6	6555	-	1x	yes	-	-	-	June	Fairy Lights
 6	1792800	-	1x	auto	-	-	-	June	Fireflies
 6	2292660	-	1x	yes	-	-	-	June	Fairy Lights
 7	307320	-	1x	auto	-	-	-	July	Summer Desert Heat
 7	334920	-	1x	yes	-	334960	11	July	July 4th Fireworks
-7	2502870	-	1x	auto	-	-	-	July	Meteor Shower
+7	2502870	-	1x	auto	-	2502876	1	July	Meteor Shower
 8	472480	472740	1x	yes	-	-	-	August	Swimming Fish
 8	2212620	-	1x	yes	-	-	-	August	School of Fish
 8	2318460	-	1x	yes	-	-	-	August	Night Fish
 9	32400	-	lapse	auto	-	-	-	September	Ocean Fog
 9	399600	-	1x	auto	-	-	-	September	Beginning of an Ocean Rain Storm
 9	543600	-	lapse	auto	-	-	-	September	Beautiful Sunrise
-9	1285130	-	1x	auto	-	-	-	September	Falling Stars
+9	1285130	-	1x	auto	-	1285135	1	September	Falling Stars
 10	10200	12000	1x	auto	-	-	-	October	Ghosts May Happen
 10	28800	-	1x	auto	-	-	-	October	Leaves of Green
 10	2620800	-	lapse	auto	-	-	-	October	Fall in Bloom
-10	2663940	2665200	1x	auto	-	-	-	October	It's Halloween!
+10	2663940	2665200	1x	auto	-	2669700	1	October	It's Halloween!
 11	714600	-	lapse	auto	-	-	-	November	Sunrise
 11	918000	927900	1x	auto	-	-	-	November	Afternoon Squall
 11	1360800	-	lapse	auto	-	-	-	November	Sunset
 11	2329200	-	lapse	auto	-	-	-	November	Moonglow
 12	411300	-	lapse	auto	-	-	-	December	Sunset
 12	1789200	-	1x	yes	-	-	-	December	Rainstorm
-12	2048400	-	lapse	auto	-	-	-	December	Winter Snow Begins
+12	2048400	-	1x	auto	-	-	-	December	Winter Snow Begins
 12	2100600	-	1x	auto	-	-	-	December	Christmas Morning
 12	2455200	-	1x	auto	-	-	-	December	Snow Scene

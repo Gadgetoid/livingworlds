@@ -56,20 +56,33 @@
 //                    ids, the firefly sizes and rates and cSStar's point lists
 //                    all come from the binary rather than from a reader.
 //
-//   what an effect does while it runs is now read for every class, and
-//   transcribed for most. Done: cMoon's traverse, cCloud's crossing, cStars'
-//   calendar window, cFairy's and cSStar's sprite ramps, cFireFly's walk,
-//   cMovImag's quantised list walk. What is NOT transcribed is the pacing of
-//   the cCycOver family (cSStar, cFirewrk, cCycNM): they ignore the scene clock
-//   and live for exactly one revolution of the section 2 band they subscribe
-//   to, which needs band state this file does not carry between frames.
+//   what an effect does while it runs is read and transcribed for every class:
+//   cMoon's traverse, cCloud's crossing, cStars' calendar window, cFairy's and
+//   cSStar's sprite ramps, cFireFly's walk, cMovImag's quantised list walk, and
+//   the cCycOver family's pacing, which ignores the scene clock and lives for
+//   one revolution of the section 2 band it subscribes to. That last one needs
+//   band state between frames and gets it from lw::CyclingTimeline.
 //
-//   The frame shape is also not transcribed. cMonth::vf4 alternates a sim tick
-//   (StepCycleEvents, PumpEvents, ApplyTime, update) with a paint tick
+//   cycling state    is carried, by lw::CyclingTimeline. A band belongs to the
+//                    live list rather than to the set that named it, and it
+//                    survives a set change untouched when its low, high and rate
+//                    are unchanged, so its phase is measured from the frame it
+//                    was born on. That frame is the seek, because cMonth::SeekTo
+//                    reloads the list outright with every band at offset zero.
+//                    See cycling.hpp.
+//
+//   randomness       comes from the Borland LCG the program actually uses, in
+//                    the order the engine consumes it. See random.hpp and
+//                    Scene::DrawRandomPoints.
+//
+//   The frame shape is otherwise not transcribed. cMonth::vf4 alternates a sim
+//   tick (StepCycleEvents, PumpEvents, ApplyTime, update) with a paint tick
 //   (StepCycling, restore, draw, blit, clear) on whether the dirty region is
 //   empty, and cArt::Idle gates both on 62ms of real time. This file composes
 //   the whole surface from scratch at an arbitrary t instead, which is why
-//   effects here carry no state between frames.
+//   effects here carry no state between frames. Both arms reach the band
+//   advance, so the frame count is the advance count either way and the
+//   alternation does not change the cycling rate.
 #pragma once
 
 #include <cstdint>
@@ -77,8 +90,10 @@
 
 #include "lw/artfile.hpp"
 #include "lw/color.hpp"
+#include "lw/cycling.hpp"
 #include "lw/event.hpp"
 #include "lw/image.hpp"
+#include "lw/random.hpp"
 
 namespace lw {
 
@@ -128,16 +143,23 @@ struct Overlay {
     bool stars = false;                   // cStars: a window onto the star field
     bool fireFly = false;                 // steps its path on its own clock
     bool walksList = false;               // cMovImag and cFairy: quantised index
+    bool fairy = false;                   // paces off EngineTick, not the clock
     bool sstar = false;                   // cSStar: one sprite per band revolution
+    bool randomPoint = false;             // placed by LoadRandomPointInto at spawn
     std::uint32_t sstarStep = 0;          // seconds between its sprites, 0 if untimed
+    // One entry per Load this effect performs, filled from the LCG at seek time
+    // in the order the engine would have drawn them. cSStar re-Loads on every
+    // completed revolution of its band, so it holds one per sprite; a mode-3
+    // cTOver Loads once and holds one.
+    std::vector<int> points;
+    int spriteChoice = 0;                 // cSStar with no span: RandomBelow(frames)
     int bandKey = -1;                     // cCycOver family: its cycling band
     int trigger = 0;                      // the band offset it lights at
     bool sky = false;                     // clipped to the month's 1bpp stencil
     std::uint16_t slot = 0;               // the cMonth field the month parks it in
     bool isList = false;                  // that field is a cList, so they pile up
-    int fireFlyIndex = 0;                 // cFireFly::Load's first argument
     int fireFlyW = 1, fireFlyH = 1;
-    unsigned fireFlyStepMs = 80;
+    int fireFlyTicks = 5;                 // cFireFly::Load's fourth argument
     int image = -1;                       // index into Scene::images
     std::vector<int> frames;              // cFairy's sprite ramp, if it has one
     std::vector<std::pair<std::int16_t, std::int16_t>> path;
@@ -161,21 +183,36 @@ class Scene {
 public:
     bool Load(cArtFile& art, int month);
 
+    // cMonth::SeekTo (seg15:1C30): the engine's own scrub, and the only origin
+    // a running scene ever has. It reloads the cycling list outright for the set
+    // in force -- every band at offset zero -- drops every live effect, and
+    // re-spawns only the events still inside their own span. Rendering at a time
+    // earlier than the last seek performs one.
+    void SeekTo(std::uint32_t t);
+    std::uint32_t SeekTime() const { return seekTime_; }
+
     int Width() const { return base_.Width(); }
     int Height() const { return base_.Height(); }
     std::uint32_t Span() const { return span_; }
     std::size_t OverlayCount() const { return overlays_.size(); }
-    std::size_t BandCount() const { return bands_.size(); }
+    std::size_t BandCount() const { return liveBands_.size(); }
     std::size_t PaletteKeyCount() const { return keys_.size(); }
     std::size_t CycleEventCount() const { return cycleEvents_.size(); }
 
-    // The overlay layer is the inferred part of this file. Turning it off
-    // leaves the base bitmap under the transcribed palette and cycling paths,
-    // which is what to look at when checking those against the original.
+    // Off leaves the base bitmap under the palette and cycling paths alone,
+    // which is what to look at when checking those.
     void SetOverlays(bool on) { overlaysOn_ = on; }
 
-    // Renders the scene at `t`. The cycling bands take their phase from `t`
-    // as well: see Scene::BandPhase.
+    // Blend between the bracketing palette keys, which is what
+    // cMonth::BuildPaletteForTime does, or snap to the one behind.
+    void SetSmoothPalette(bool on) { smoothPalette_ = on; lastMix_ = -1; }
+
+    // Interpolate across a cycling step instead of snapping to whole
+    // entries. Not what the engine does; see Scene::Render.
+    void SetBlendCycling(bool on) { blendCycling_ = on; }
+
+    // Renders the scene at `ms`. The cycling bands take their offset from the
+    // frames elapsed since the last seek; see CyclingTimeline.
     void Render(std::uint64_t ms, std::uint8_t* rgb);
 
     // cArt::Idle (seg23:103B) accepts a frame every 62ms of real time, and
@@ -199,9 +236,40 @@ public:
         Render(static_cast<std::uint64_t>(t) * 1000, rgb);
     }
 
+    // There is deliberately no cycling-rate setting. Two have been tried here
+    // and both were the same mistake: the band advance is one per accepted
+    // frame, so a band offset is a function of the frame number and nothing
+    // else. Driving it off anything but the clock desynchronises the palette
+    // from the effects that live by a band offset, and an October ghost then
+    // lingers for scene-minutes and drags across a palette keyframe into
+    // daylight colours. A timelapse aliases the cycling because a real one
+    // would; RenderAveraged turns that into the exposure it should be.
+
     int ActiveAt(std::uint32_t t) const;
     void DumpNear(std::uint32_t t, std::uint32_t window) const;
-    const cColorTable& Palette() const { return pal_; }
+    // The palette as drawn, with the cycling bands rotated into it.
+    const cColorTable& Palette() const { return shown_; }
+    const cColorTable& BasePalette() const { return pal_; }
+    const std::vector<Overlay>& Overlays() const { return overlays_; }
+    const std::vector<cImage>& Images() const { return images_; }
+    // cMoon is not an overlay: Place returns for kinds 37 and 38 because moons_
+    // owns them and walks the month's own section 4 arc. Anything auditing
+    // coverage by kind has to know that or it reports them missing.
+    std::size_t MoonCount() const { return moons_.size(); }
+    // Indices into Overlays() that the last Compose actually drew.
+    const std::vector<std::size_t>& Drawn() const { return drawn_; }
+    // The live cycling list as of the last Render.
+    const std::vector<const BandLife*>& Bands() const { return liveBands_; }
+    const CyclingTimeline& Cycling() const { return cycling_; }
+    int ActiveSet() const { return activeSet_; }
+    // The month's +0x44 over time, for checking cFairy against the binary.
+    std::size_t StencilTimelineSize() const { return stencilTimeline_.size(); }
+    std::vector<std::pair<std::uint64_t, std::uint16_t>> StencilTimeline() const {
+        std::vector<std::pair<std::uint64_t, std::uint16_t>> out;
+        for (const auto& s : stencilTimeline_)
+            out.emplace_back(s.first, stencilCache_[s.second].first);
+        return out;
+    }
 
     // The scene clock is seconds since 00:00 on day 1 of the month.
     //
@@ -227,10 +295,39 @@ public:
     static constexpr std::uint16_t kFairyFirst = 300;
     static constexpr int kFairyFrames = 9;
 
-    // cFireFly moves one point per five engine ticks, and an engine tick is
-    // GetTickCount() >> 4. It ignores the expiry at +0x10 entirely and dies
-    // when it runs off the end of its point list.
-    static constexpr unsigned kFireFlyStepMs = 5 * 16;
+    // cFireFly::Update (seg10:0F8C) holds a deadline at +0x24 and a point index
+    // at +0x22. It returns immediately while EngineTick is short of the
+    // deadline; otherwise it moves to the next point and sets the deadline to
+    // EngineTick() + ticks, re-based on the tick it actually saw rather than on
+    // the one it was aiming for. It ignores the expiry at +0x10 and dies when it
+    // runs off the end of its point list.
+    //
+    // Update is called from the month's vf10, which is on the simulation arm of
+    // cMonth::vf4, so the deadline is only ever tested on a simulation frame,
+    // and those alternate with paint frames whenever anything damaged the last
+    // one. The grid is 124ms, and that is derived rather than assumed:
+    //
+    //   April, May and June pass 5 ticks, 80ms. Measured, nothing else is live
+    //   alongside those fireflies, so the firefly is the only thing damaging --
+    //   and it damages on every move (MarkBlitDirty at 0x11A9), which forces the
+    //   next frame to be a paint and puts the next simulation frame 124ms out.
+    //   By then 7 ticks have passed against a deadline of 5, so it moves again.
+    //   A 62ms grid is not a fixed point: any move breaks it.
+    //
+    //   September passes 20 ticks, 320ms, and moves on some simulation frames
+    //   and not others. It does not matter which grid the quiet frames sit on:
+    //   from a move at T the candidates are T+124, +186, +248, +310, +372 at
+    //   62ms and T+124, +248, +372 at 124ms, and the first at or past T+320 is
+    //   T+372 either way.
+    //
+    // What remains genuinely undetermined is the original's own frame rate: on a
+    // machine that could not hold 62ms the fireflies crawled. There is no rate
+    // here that is a property of the data.
+    static constexpr std::uint64_t kSimTickMs = 2 * kFrameMs;
+    static constexpr std::uint64_t kEngineTickMs = 16;   // GetTickCount() >> 4
+
+    // The point index at `ms`, or -1 once it has run off the end of its list.
+    int FireFlyStep(const Overlay& o, std::uint64_t ms) const;
 
     static int SceneDayOfMonth(std::uint32_t t) {
         return static_cast<int>(t / kDay) + 1;
@@ -239,23 +336,32 @@ public:
 private:
     void Compose(std::uint64_t ms);
     void AdvancePaletteTo(std::uint32_t t);
-    void AdvanceCyclingTo(std::uint32_t t);
-    std::uint16_t BandPhase(const cColorCycleInfo& band, std::uint64_t ms) const;
-    // cMonth+0x44 as of `t`. It is fixed for ten months, and in April and June
-    // cFairy::Load swaps it for a stage stencil as the fairy progresses, so
-    // there it is a function of the clock.
-    const cImage* Sky(bool on, std::uint32_t t) const {
+
+    static std::uint64_t FrameOf(std::uint64_t ms) { return ms / kFrameMs; }
+    // cMonth+0x44 as of `ms`. It is fixed for ten months, and in April and June
+    // cFairy swaps it for a stage stencil, so there it is a function of the
+    // clock. An entry with no image is April's unmasked case, which is why this
+    // walks to the last entry rather than to the last one that has an image.
+    const cImage* Sky(bool on, std::uint64_t ms) const {
         if (!on) return nullptr;
         const cImage* m = &skyMask_;
         for (const auto& s : stencilTimeline_) {
-            if (s.first > t) break;
+            if (s.first > ms) break;
             m = &stencilCache_[s.second].second;
         }
         return m->Width() ? m : nullptr;
     }
-    bool CycleOverlayVisible(const Overlay& o, std::uint64_t ms, int& frame) const;
-    bool SStarVisible(const Overlay& o, std::uint64_t ms, int& frame) const;
-    std::size_t SStarPoint(const Overlay& o, int frame) const;
+    // The window a cCycOver-family effect is on screen for, in frames: it turns
+    // on when its band's offset first reaches its trigger at or after it spawns
+    // and dies one whole revolution later.
+    bool CycleWindow(const Overlay& o, std::uint64_t fireFrame, int trigger,
+                     std::uint64_t& on, std::uint64_t& off) const;
+    bool LiveSinceSeek(const Overlay& o) const;
+    bool CycleOverlayVisible(const Overlay& o, int& frame) const;
+    bool SStarVisible(const Overlay& o, int& frame) const;
+    // Every draw the run makes, in the order the engine makes them, assigned
+    // from a generator seeded the way a freshly launched process is.
+    void DrawRandomPoints();
     void LoadKeyPalette(const ColorKey& key, cColorTable& dst);
     void Place(Overlay& o, const ArtEvent& e, int month);
 
@@ -263,14 +369,16 @@ private:
     cImage base_;
     cImage skyMask_;
     std::vector<std::pair<std::uint16_t, cImage>> stencilCache_;
-    std::vector<std::pair<std::uint32_t, std::size_t>> stencilTimeline_;
+    std::vector<std::pair<std::uint64_t, std::size_t>> stencilTimeline_;
     std::vector<cImage> images_;
     std::vector<std::uint16_t> imageIds_;
     std::vector<Overlay> overlays_;
+    std::vector<std::size_t> drawn_;
     std::vector<MoonEffect> moons_;
     std::vector<ColorKey> keys_;
     std::vector<CycleEvent> cycleEvents_;
-    std::vector<cColorCycleInfo> bands_;
+    CyclingTimeline cycling_;
+    std::vector<const BandLife*> liveBands_;
     std::vector<std::pair<std::uint16_t, std::vector<PaletteEntry>>> palCache_;
     std::vector<std::uint32_t> accum_;
     std::vector<std::uint8_t> baseSurface_;   // decoded once, never changes
@@ -279,15 +387,20 @@ private:
     // cMonth+0x58 and +0x60 with their cache keys at +0x5C and +0x64, the last
     // mix at +0x68, and the table the blend lands in at +0x04.
     cColorTable pal_;
+    cColorTable shown_;
     cColorTable tableA_, tableB_;
     std::size_t prevKey_ = static_cast<std::size_t>(-1);
     std::size_t nextKey_ = static_cast<std::size_t>(-1);
     int lastMix_ = -1;
     int activeSet_ = -1;
-    std::uint32_t setInstalledAt_ = 0;
+    Lcg rng_;
+    std::uint64_t frame_ = 0;
+    std::uint32_t seekTime_ = 0;
     int month_ = 1;
     std::uint8_t fireFlyIndex_ = 0;
     bool overlaysOn_ = true;
+    bool smoothPalette_ = true;
+    bool blendCycling_ = false;
     std::uint32_t span_ = 0;
 
     const std::vector<PaletteEntry>* PaletteFor(std::uint16_t id);

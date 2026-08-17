@@ -97,7 +97,20 @@ std::uint32_t EventStart(const std::vector<lw::ArtEvent>& evs, std::uint32_t at,
             found = true;
         }
     }
-    return found ? best : at;
+    if (found) return best;
+    // Nothing is still running, which is what an effect built out of
+    // instantaneous events looks like: every cFireFly event carries arg 0, so
+    // its expiry is its own time and the loop above can never see one. The
+    // almanac names the moment, and for these the thing it names begins at or
+    // just after it -- June's fireflies are listed at 1792800 and the events
+    // that make them run from 1792825 -- so film from the first one instead.
+    // Aiming at the named second and padding backwards misses the whole burst.
+    for (const auto& e : evs) {
+        if (e.arg < 0 || e.time < at) continue;
+        if (e.time - at > 30 * 60) break;
+        return e.time;
+    }
+    return at;
 }
 
 int Median(std::vector<int>& v) {
@@ -174,6 +187,31 @@ int main(int argc, char** argv) {
         // to win. Searching half an hour and taking the maximum outright walked
         // March's milky way twenty-eight minutes off the moment the almanac
         // names, which is long enough to be filming something else.
+        // Churn cannot see every effect. A June firefly is one pixel and the
+        // month's palette cycling moves thousands, so the search scores an
+        // empty second exactly as highly as the burst and keeps the first
+        // window it tried. When nothing with a usable arg is running at the
+        // named second at all -- which is what an effect made of instantaneous
+        // events looks like, since a cFireFly event's expiry is its own time --
+        // there is nothing to score, so film from the first event instead.
+        std::uint32_t evSpan = 0;
+        const std::uint32_t evStart = EventStart(evs, almanac, evSpan);
+        if (evStart > almanac) {
+            start = evStart > 5 ? evStart - 5 : 0;
+            why = "1x: nothing runs at the named second, so filmed from the "
+                  "first event after it";
+            goto planned;
+        }
+        // Churn is blind to an effect that is brief and sparse rather than
+        // small: September's falling stars are cSStars on a band whose
+        // revolution is 1.36s, one every six seconds, and the sweep settles on a
+        // window whose only content is sky. Two rules were tried to find those
+        // automatically -- take the first event that starts after the named
+        // second, and score only the windows where an event starts -- and each
+        // fixed some moments by breaking others, because nothing here knows
+        // which event kind the almanac is naming. That belongs in clips.tsv's
+        // `at` column, which exists for exactly this: presentation is config,
+        // not measurement.
         std::uint32_t best = almanac > 15 ? almanac - 15 : 0;
         int bestChurn = -1;
         for (std::uint32_t at = best; at < almanac + 600; at += 10) {
@@ -187,6 +225,7 @@ int main(int argc, char** argv) {
         start = best > 5 ? best - 5 : 0;
         why = "1x: filmed where the scene is busiest";
     }
+planned:
 
     // Reported for the record; the decision above does not turn on them.
     std::vector<int> fast;

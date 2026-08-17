@@ -130,13 +130,23 @@ std::uint16_t CycleSetAt(const std::vector<CycleEvent>& events, std::uint32_t t)
 // when the bracket is empty or inverted.
 int Progress(std::uint32_t a, std::uint32_t t, std::uint32_t b);
 
-// seg15:1140's opening walk. `prev` is the last key before `t` and `next` the
-// first key at or after it; when `t` precedes the first key or follows the
-// last, both collapse onto that key. Returns false only for an empty list.
+// seg15:1140's opening walk. `next` is the first key whose time is at or after
+// `t` and `prev` is the one stored immediately before it; when `t` precedes the
+// first key or follows the last, both collapse onto that key. Returns false only
+// for an empty list.
 //
-// The walk is over absolute times with no wrapping. Keys are stored in time
-// order and two months are stored slightly out of order, so the list is sorted
-// on load to match what the walk assumes.
+// `prev` is the key at `next - 1` and not "the last key earlier than `t`". The
+// two differ wherever the list stores several keys at one time, which it does
+// 523 times, and that is the idiom for a step in an interpolated timeline: the
+// first key ends the outgoing ramp and the second starts the next. The walk
+// takes the first of the pair for the whole of that second, so a scene really
+// does hold the outgoing palette for one second before it cuts.
+//
+// The list is **not** sorted. The walk is over file order, so a key stored out
+// of order is one the engine can never select, because the walk has already
+// stopped at something later. March, April, August and October each store a few
+// half a day out of place; sorting them on load hands those keys back and moves
+// the palette for 3.3% of March, 1.5% of August and 1.2% of October.
 bool BracketColorKeys(const std::vector<ColorKey>& keys, std::uint32_t t,
                       std::size_t& prev, std::size_t& next);
 

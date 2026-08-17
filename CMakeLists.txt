@@ -19,6 +19,7 @@ add_library(lw
     src/image.cpp
     src/png.cpp
     src/event.cpp
+    src/cycling.cpp
     src/scene.cpp
 )
 target_include_directories(lw PUBLIC include)
@@ -28,6 +29,12 @@ target_compile_options(lw PRIVATE -Wall -Wextra)
 # tools/genengine.py from the binary; regenerate rather than edit.
 
 add_executable(lw_check tests/check.cpp)
+
+add_executable(artcover tools/artcover.cpp)
+target_link_libraries(artcover PRIVATE lw)
+
+add_executable(artalmanac tools/artalmanac.cpp)
+target_link_libraries(artalmanac PRIVATE lw)
 
 add_executable(artinfo tools/artinfo.cpp)
 target_link_libraries(artinfo PRIVATE lw)
@@ -62,3 +69,33 @@ endif()
 
 add_executable(artplan tools/artplan.cpp)
 target_link_libraries(artplan PRIVATE lw)
+
+# The viewer needs SDL3 and pulls Dear ImGui at configure time; the rest of the
+# tree builds without either.
+find_package(SDL3 QUIET CONFIG)
+if(SDL3_FOUND)
+  include(FetchContent)
+  FetchContent_Declare(imgui
+      GIT_REPOSITORY https://github.com/ocornut/imgui.git
+      GIT_TAG v1.92.9b
+      GIT_SHALLOW TRUE)
+  FetchContent_MakeAvailable(imgui)
+
+  add_library(imgui STATIC
+      ${imgui_SOURCE_DIR}/imgui.cpp
+      ${imgui_SOURCE_DIR}/imgui_draw.cpp
+      ${imgui_SOURCE_DIR}/imgui_tables.cpp
+      ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+      ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp
+      ${imgui_SOURCE_DIR}/backends/imgui_impl_sdlrenderer3.cpp)
+  target_include_directories(imgui PUBLIC
+      ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
+  target_link_libraries(imgui PUBLIC SDL3::SDL3)
+
+  add_executable(lwviewer viewer/main.cpp viewer/crt.cpp viewer/scalers.cpp)
+  target_include_directories(lwviewer PRIVATE viewer)
+  target_link_libraries(lwviewer PRIVATE lw imgui SDL3::SDL3)
+  target_compile_options(lwviewer PRIVATE -Wall -Wextra)
+else()
+  message(STATUS "SDL3 not found; skipping lwviewer")
+endif()

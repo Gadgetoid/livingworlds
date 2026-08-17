@@ -3,10 +3,11 @@
 //   artrender <art> <month> clip  <startSec> <frames> [enginePerFrame] [samples]
 //
 // lapse compresses a whole month; clip runs from a given moment at a whole
-// number of engine frames per output frame. Neither takes a cycling rate any
-// more: the bands take their phase from the scene clock, because the engine
-// accepted a frame every 62ms and its scene clock ran at 1.0x real time, so
-// the two are locked together.
+// number of engine frames per output frame. Neither takes a cycling rate, and
+// neither slows the cycling to suit itself: a band offset is a function of the
+// frame number, so anything else desynchronises the palette from the effects
+// that live by an offset. A compressed clip aliases the cycling because a real
+// one would, and `samples` turns that into an exposure rather than a flicker.
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -38,9 +39,10 @@ int main(int argc, char** argv) {
     const int w = scene.Width(), h = scene.Height();
     std::vector<std::uint8_t> rgb(static_cast<std::size_t>(w) * h * 3);
 
-    std::fprintf(stderr, "month %2d: %dx%d, %zu palette keys, %zu bands, %zu placed overlays\n",
-                 month, w, h, scene.PaletteKeyCount(), scene.BandCount(),
-                 scene.OverlayCount());
+    std::fprintf(stderr,
+                 "month %2d: %dx%d, %zu palette keys, %zu band lives, %zu placed overlays\n",
+                 month, w, h, scene.PaletteKeyCount(),
+                 scene.Cycling().Lives().size(), scene.OverlayCount());
 
     if (!clip) {
         const std::uint32_t step = argc > 4 ? std::strtoul(argv[4], nullptr, 10) : 300;
@@ -79,6 +81,10 @@ int main(int argc, char** argv) {
                      step, static_cast<unsigned long long>(ms), step, samples,
                      scene.ActiveAt(start));
         scene.DumpNear(start, 30);
+        // A clip is a scene opened at `start`, which is cMonth::SeekTo: the
+        // cycling list is reloaded with every band at offset zero, so the
+        // cCycOver family is timed from here and not from the 1st.
+        scene.SeekTo(start);
         for (std::uint32_t i = 0; i < frames; ++i) {
             scene.RenderAveragedMs(static_cast<std::uint64_t>(start) * 1000 + i * ms,
                                    ms, samples, rgb.data());

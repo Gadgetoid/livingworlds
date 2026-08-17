@@ -3,3 +3,4 @@ HANDOVER.md
 .DS_Store
 build/
 out/
+out.*/

@@ -779,15 +779,22 @@ The scene clock is seconds since 00:00 on day 1 of the month.
 
 ```
 now = seg25:0870(this->clock)          // SceneTimeOfDay + (SceneDayOfMonth-1)*86400
-if (a second has elapsed) {
+if (cRgn::IsEmpty(this->damage)) {     // seg25:041B, nothing to repaint
     cMonth::StepCycleEvents(now)       // seg15:1F5C, section 7 -> section 2
     cMonth::PumpEvents(now)            // seg15:198F, section 6
     cMonth::ApplyTime(now)             // seg15:1E89 -> seg15:1140, section 3
-    this->vf10(now)                    // update every live effect
+    this->vf10(now)                    // update every live effect, which damages
 } else {
-    cMonth::StepCycling()              // seg15:200F, rotate the bands only
+    cMonth::StepCycling()              // seg15:200F, rotate the bands
+    cMonth::Render(this, 1)            // seg15:0C91, repaint and clear the region
 }
 ```
+
+The branch is on the damage region, not on elapsed time, so a scene whose effects
+move every tick alternates simulation with paint and one that is still runs the
+simulation every frame. Either way the band advance happens once, because
+`ApplyTime` reaches it on both of its own outcomes; see "The cycling rate is not
+a setting" below.
 
 Sections 3, 6 and 7 are all authored on that clock, and its range is a month.
 
@@ -802,9 +809,10 @@ palette is 1020 on the 1st and 1046 on the 20th.
 Section 7 is the schedule, loaded by `seg22:0A10` into `cMonth+0x3C` as
 `(u16 set, u32 time)` pairs. `seg15:1F5C` reads it: the set named by the last
 event at or before `t` (`seg22:0AF4`) is loaded from section 2 by `seg24:0858`
-and installed in the live cycling list (`seg22:18CC`), and the time of the next
+and handed to the live cycling list (`seg22:18CC`), and the time of the next
 event (`seg22:0BA3`) is cached at `cMonth+0x40` so the scan only repeats when it
-is reached.
+is reached. "Installed" overstates it: the list migrates towards the new set over
+the following frames and keeps every band the two sets have in common.
 
 January's day runs through sixteen sets. They are the same four or five bands --
 140-143, 160-175, 192-207 and 208-223, the last two stored descending so they
@@ -862,6 +870,26 @@ cursor++
 
 `cMonth::SeekTo` at `seg15:1C30` is the same walk done once on entry, so a scene
 joined mid-timeline picks up everything already running and nothing already over.
+
+### A negative arg means the event never runs
+
+The gate is in `PumpEvents`, before any class sees the event, so it is not
+something an effect can opt out of. A negative `arg` puts the expiry before the
+start and satisfies neither arm.
+
+Those records are not junk. They are the previous day's copy of a real event.
+July's kind 28 splits exactly 139 negative and 139 zero, and they pair off: obj
+7100 at `t=331200` with `arg -82590` expires at 248610, and the real one at
+`t=335010` is 248610 plus a day. The same shape is in every month -- April's
+fairies at `t=255000`, June's at `t=0` and `t=97800`, August's 6187 of 8040.
+They exist so that a scene joined mid-timeline picks up whatever started
+yesterday and is still running, which is exactly what `end > now` computes.
+
+This port bypassed the gate for the cCycOver family, because that family ignores
+the expiry once it has spawned and so was never checked against it at all. The
+result was 82 phantom fireworks bursting together at 20:00 on the 4th while the
+display they belong to is at 21:03. Ignoring the expiry is a rule about how long
+an effect lives, not about whether it is born.
 
 `cGraphic::Attach` at `seg10:15C5` is where the lifetime comes from:
 
@@ -1350,20 +1378,248 @@ call happens per accepted frame; `cArt::Idle` accepts a frame every 62ms of real
 time; and the scene clock runs at 1.0x real time. Those three facts together make
 the whole thing a function of the clock:
 
-    frames = (t - installed) * 1000 / 62
+    frames = (t - born) * 1000 / 62
     phase  = (frames * rate / 0x1333) mod extent
-
-where `installed` is the time of the section 7 schedule entry that made the set
-live. That replaced the last caller-chosen number in the transcribed layer: every
-rendering tool used to pass a step count, and none of them do now.
 
 January's set 1000 at 22:00 gives 10.8 steps per second on its rate 3300 band,
 against 16.1 for a rate 4914 band, which is the figure an independent read of the
 accumulator produced.
 
-One caveat is read but not settled: the band advance sits on one of the two ticks
-`cMonth::vf4` alternates between, so a scene that damages every frame may divide
-by 124ms rather than 62ms.
+### 62ms, not 124ms
+
+`cMonth::vf4` (`seg15:0D38`) branches on `cRgn::IsEmpty` (`seg25:041B`), not on
+elapsed time. An empty damage region runs the simulation arm; a non-empty one
+runs the paint arm and clears the region. So a scene whose effects damage
+something every tick does alternate, and the question was whether the band
+advance sits on one arm or both.
+
+It sits on both, and by two different routes:
+
+- the paint arm calls `cMonth::StepCycling` (`seg15:200F`), which is
+  `cColorCycleList::Tick`;
+- the simulation arm calls `cMonth::ApplyTime`, and **both** of its outcomes
+  advance. When the palette mix is unchanged it falls through to `StepCycling`
+  (`seg15:1F10`); when it has moved it calls `cColorCycleList::ApplyTo`
+  (`seg22:13C1`), which advances every band itself before re-rotating them into
+  the freshly built table.
+
+Both routes share one gate, at `cColorCycleList+0x08`, and it is
+`EngineTick() + 1`. `EngineTick` (`seg25:04C7`) is `GetTickCount() >> 4`, so the
+gate is 16ms against a 62ms frame and never binds. **One advance per accepted
+frame, unconditionally.** The divisor is 62.
+
+### The origin is the band, not the set
+
+The number that was wrong was not the divisor, it was `installed`.
+
+`cColorCycleList::Install` (`seg22:18CC`) does not replace the live list. It
+parks the new set at +0x0C and lets `StepInstall` (`seg22:19AA`) migrate towards
+it one step per `Tick`, in three phases: mark every live band that is not in the
+new set with `WatchForWrap` so `Advance` stops it at its next return to offset
+zero; wait for all the marks to clear, removing each band as it stops; then
+append every band of the new set that is not already live, at offset zero.
+
+`cColorCycleInfo::SameBand` (`seg22:0FFB`) compares low, high **and** rate. So a
+band whose three words are unchanged across a set change is never touched, and
+carries its offset and its accumulator straight through.
+
+That is most of them. January's schedule crosses 254 entries and produces 360
+band lives, and its 140-143 rate 1689 band is born at scene time zero and lives
+one continuous stretch of 483,883 frames, eight and a quarter hours, across six
+set changes. Measuring its phase from the current set's install restarted it at
+each of them. Every reader of a band offset was wrong with it, because the
+cCycOver family is *defined* by the offset: October's ghosts, July's fireworks
+and February's twinkles all came up at moments the engine never put them at.
+
+`lw::CyclingTimeline` runs that state machine and records each band's birth, stop
+and removal frame, so the phase is a closed form of the frame number and
+`FindBandByEndpoint` becomes a question about the frame the effect spawned on
+rather than about now, which is what the engine asks.
+
+### The origin is the seek, not the month
+
+Running the state machine from the *month's* zero was still wrong, and this is
+the defect behind an October ghost coming up at a moment that depends on where
+the scrub came from.
+
+`cMonth::SeekTo` (`seg15:1C30`) runs whenever the scene opens (`cMonth::Start`,
+`seg15:0C17`), the month changes (`seg10:08D5`) or the time is set from the
+dialog (`seg10:0986`). Its cycling step is not `Install`:
+
+```
+set = cCycleEventList::SetAt(schedule, now)          ; seg22:0AF4
+cArtFile::LoadCycleList(art, set, list)              ; seg24:170C
+```
+
+and `LoadCycleList` is `cColorCycleList::LoadFromStream` (`seg22:17A1`), which
+opens with `cList::Clear` and then constructs one fresh `cColorCycleInfo` per
+band of the set. Offset zero, accumulator zero, nothing migrated, nothing
+survives. Only the schedule entries the clock passes **after** the seek go
+through `Install`, from `cMonth::StepCycleEvents` (`seg15:1F5C`).
+
+So the running engine has exactly one origin for a band offset and it is the last
+seek. Building from the month's zero instead makes the offset a function of every
+set change since the 1st: a state the engine is never in, and one that cannot be
+reasoned about from the moment on screen. Seeking to 21:45:00 on the 31st of
+October and seeking to 21:44:50 now differ by the ten seconds they should, and
+the 21:45:10 ghost lights on the first wrap of band 176-199 at or after it
+spawns: 13.64s after the first seek, 20.46s after the second, one full 6.82s
+revolution either way.
+
+`cCycleEventList::SetAt` had a transcription defect of its own. The walk keeps
+the last entry at or before `t`, and when there is none it falls through to the
+entry it stopped on (`seg22:0B62`), so a time before the first schedule entry
+gets the *first* set and not "no set". The port returned 0xFFFF and installed
+nothing.
+
+The event half of `SeekTo` is a gate rather than a pump. It drops every live
+effect through `vtable[+0x24]`, then walks the event list re-spawning each one
+whose `ev.time + ev.arg > now` (`seg15:1D91`) and stopping at the first event
+later than `now`, which it remembers for the pump. There is no twenty-second
+catch-up arm on this path, unlike `PumpEvents`, so an instantaneous event is
+never brought back by a seek: seek past a firefly's walk or a ghost's flash and
+it is gone.
+
+One detail is read and not modelled. `StepInstall` runs from `Tick` and not from
+`ApplyTo`, so an install stalls for one frame each time the palette mix moves.
+That shifts a birth frame by a few frames out of the fifty or so an install
+takes, which is under one step of any band's rotation.
+
+A band can also be left marked by an install that a later one cancels, because
+nothing clears +0x0E. It then dies at its next wrap even though the set that
+replaced it would have kept it. That is what the code does and the timeline
+reproduces it.
+
+## cFireFly is blue, and the colour the month passes is dead
+
+`cFireFly::Load` takes `(colour, width, height, ticks)` and stores the colour at
++0x28. `cFireFly::Update` hands it to `FillImageRect`, and `FillImageRect`
+(`seg3:0000`) never reads it: the whole function touches only `[bp+6]`, the
+surface, and `[bp+0xa]`, the rect. It fills with a fixed
+`CreateSolidBrush(0x00FF0000)`, a pure blue COLORREF.
+
+So the four authored values -- 136, 152, 190 and 232 -- are dead. They are
+exactly the kind of constant that looks like a reading and is not, and this port
+used them for one pass on the grounds that 152 in May is a warm lamp white and
+that is obviously what the artist meant. It is not what the code does.
+
+Where the blue lands is not chance either. **Index 241 is (0,0,212) in all 742
+palettes in the file and index 240 is (70,0,165) in all of them**, where index 200
+takes 200 different values across the same set. The top of the palette is a fixed
+block, and 241 is the slot a hard-coded `RGB(0,0,255)` matches. Measured on the
+composed frame, May's night watchman draws its 1x2 rectangle in exactly
+(0,0,212).
+
+The two calls around the fill are a dead end worth recording so nobody chases
+them again. `FillImageRect` sets a DIB colour table from `DS:0x93D0` before the
+`FillRect` and restores an identity table after, but the DIB it sets is the
+global scratch at `[0x97D6]`, not the bitmap selected into the memory DC; and
+`DS:0x93D0` is 256 zeroed RGBQUADs in the image, because its only writer,
+`BuildDefaultPaletteUnused` (`seg4:09CA`), is never called.
+
+## cFireFly's pacing is a deadline, not a rate
+
+`cFireFly::Update` (`seg10:0F8C`) holds a point index at +0x22 and a deadline at
++0x24:
+
+```
+if (EngineTick() < deadline) return alive          // 0x0FDE
+restore the pixels saved at the last point         // 0x10DF, skipped on the first
+save the pixels under point[i], fill the rect      // 0x1127, 0x1163
+if (++i >= count) { restore, delete the list, die }  // 0x124D
+deadline = EngineTick() + ticks                    // 0x1315
+```
+
+Two things follow. It never reads the expiry at +0x10, so it lives exactly as
+long as its point list; and the deadline is re-based on the tick it actually saw
+rather than the one it was aiming for, so there is no closed form and the list has
+to be walked.
+
+`Update` is called from the month's `vf10`, which is on the simulation arm of
+`cMonth::vf4`, so the deadline is only tested on a simulation frame. Those
+alternate with paint frames whenever anything damaged the last one, which in all
+four firefly months is every frame. The grid is 124ms. April, May and June pass
+5 ticks, 80ms, which is shorter than the grid, so they move on every simulation
+frame; September passes 20, 320ms, and moves on every third.
+
+That gives lifetimes equal to the path lengths, which is the check: April's 298
+points last 36.7s against 36.9 predicted, May's 180 last 22.1 against 22.3,
+June's 817 last 101.1 against 101.3, September's 34 at every third tick last 12.2
+against 12.6. Every firefly event in the file carries `arg 0`, so under the
+expiry rule they were all being cut off at the twenty-second catch-up window and
+June's hundred-second walk was showing a fifth of itself.
+
+This is the one place the port cannot avoid an assumption about frame order, and
+it is also the one place the original was frame-rate dependent: on a machine that
+could not hold 62ms the fireflies crawled. There is no rate here that is a
+property of the data.
+
+## The random point, reproduced
+
+`lw::Lcg` is `rtl_rand` (`seg1:1197`) and `RandomBelowImpl` (`seg5:1B89`), and it
+is checked against the documented Borland sequence: from seed 1 it produces
+346, 130, 10982, 1090, 11656, 7117, 17595, 6415, 22948, 31126, which is what the
+runtime is known to produce and what the transcription gives.
+
+The consumers are the three call sites listed in `random.hpp`, and in the shipped
+data they reduce further: no cTDiss arm passes mode 2, twenty of the twenty-two
+cTOver-family arms pass mode 1 and one passes 2, so the only mode-3 arm in the
+file is March's kind 42. Everything else is a cSStar.
+
+`Scene::DrawRandomPoints` runs at every seek and assigns the values in the order
+the engine takes them, which is a property of when each Load runs: the seek walks
+the event list re-spawning in list order (`seg15:1D4C`), `PumpEvents` then takes
+one event per simulation frame still in list order (`seg15:19EF`), and
+`cSStar::Step` re-Loads on each completed revolution of its band (`seg20:0657`)
+from the effect update, which `cMonth::vf4` runs after `PumpEvents`. Sorting the
+sites by (frame, pump before update, event index) reproduces the sequence.
+
+The seed is reset on each seek, because a seek here models a freshly launched
+process. That is exactly what a clip is, and it is what makes scrubbing
+repeatable; a real process that seeks twice would carry the sequence over.
+
+What made this worth doing was visible. March's line storm spawns seven cTMOver
+sheets between 04:31:10 and 04:31:20 on the 31st, all live until 12:23, and their
+point lists hold **four** entries. The stand-in was `event.time % 4` on events
+five seconds apart, which round-robins: 2, 3, 0, 1, 2, 3, 0. Every point used, in
+order, maximum overlap -- an arrangement `RandomBelow(4)` would essentially never
+produce, and it read on screen as an obviously artificial tiling. The sequence
+gives 0, 0, 1, 0, 1, 0, 2.
+
+### The position in the sequence, as it used to stand
+
+`cArtFile::LoadRandomPoint` picks through `RandomBelow` (`seg5:1AE0`), which is
+`rand() * n / 0x8000`, and `rtl_rand` (`seg1:1197`) is the Borland LCG:
+
+    seed = seed * 0x015A4E35 + 1
+    return (seed >> 16) & 0x7FFF
+
+The seed lives at `DS:0x8DD0`, is **1** in the image, and `srand` is never
+called. So the sequence is fixed and known, and the claim this file used to carry
+-- that the engine's randomness cannot be reproduced -- is wrong.
+
+What is not available is the position in it, and the reason is now exact rather
+than vague. `RandomBelow` has **three** call sites in the whole image:
+
+```
+seg20:0417  cSStar::Load, choosing the sprite when the object has no span
+seg24:0A64  cArtFile::LoadRandomPoint,     called only from cSStar::Load
+seg24:15A4  cArtFile::LoadRandomPointInto, called from cTOver::Load mode 3
+```
+
+Nothing else in the program calls `rand()`. So the position in the sequence is
+exactly the number of `cSStar::Load` and mode-3 `cTOver::Load` calls since the
+process started, and since the seed is 1 in the image and `srand` is never
+called, the first draw after launch is the first draw of the sequence.
+
+That makes the generator reproducible in principle and gated on one thing in
+practice: the order those Loads happen in. They happen at a seek (every
+re-spawned event, in event-list order), from `PumpEvents` (one event per
+*simulation* frame), and from `cSStar::Step` on each completed revolution of its
+band. `cMonth::vf4` alternates simulation and paint frames on whether anything
+damaged the last one, so which frame a pump lands on is a property of the frame
+loop. The RNG is therefore not a separate piece of work from the frame loop; it
+falls out of it.
 
 ## A firework is one revolution of a palette band
 
@@ -1373,19 +1629,36 @@ rotation offset: 0 to 1 when it reaches the trigger, 1 to 2 when it leaves, 2 to
 0 when it comes back, at which point the object dies. The clock is never
 consulted, and neither is the expiry at `+0x10`.
 
-With the phase in closed form that becomes a pair of step counts: the effect
-turns on at the first whole revolution at or after it spawns, and dies one
-revolution later.
+The highest rate in the file is 3300 against a threshold of 4915, so a band never
+advances more than one step in a frame and the offset visits every value in turn.
+That reduces the machine to a pair of step counts on the band's own timeline: the
+first step at or after the spawn that is congruent to the trigger, and that step
+plus one whole extent. October's four ghosts a night are 110 frames each, which
+is one revolution of the 24-entry band at 199-176 rate 1074, or 6.8 seconds.
 
-This is what finally put July's fireworks on screen. **All 278 of July's kind 28
-events carry a negative `arg`**, so under the expiry rule every one of them was
-dead on arrival and the port drew nothing. Under the rule the class implements
-they each burst for one revolution of band 133 -- about two seconds, five
-thousand pixels.
+This is what put July's fireworks on screen. Half of July's kind 28 events carry
+a negative `arg`, so under the expiry rule they were dead on arrival and the port
+drew nothing; under the rule the class implements the other half each burst for
+one revolution of band 133, about two seconds. An earlier note here said all 278
+were negative, which a count does not support: it is 139 negative and 139 zero,
+and the negative ones are the previous day's copies that `PumpEvents` filters
+out. See "A negative arg means the event never runs" above.
+
+A burst is not a static sprite either. Object 7100 is a path painted as an index
+ramp across the band, so the rotation walks the bright colour along it: a rocket
+climbs from the castle, arcs over and opens into a starburst. The same trick
+carries October's ghosts, which are 56x108 and 70x106 trails over indices 178 to
+212 and spiral up the tower over one revolution of the 24-entry band at 199-176
+rate 1074, 6.8 seconds. Nothing in either class moves; the palette does.
 
 An effect whose key matches no band in the live set never appears at all, because
 `FindBandByEndpoint` returns null and Build discards it. That is a scene whose
-cycling schedule has moved on, not an error.
+cycling schedule has moved on, not an error. The question is asked at the moment
+the effect spawned: three of July's kind 28 objects at 20:00 on the 4th find
+band 133 and two find nothing, because their events name keys 193 and 175 and
+neither is live then. If the band is retired later, `cColorCycleInfo`'s
+destructor nulls the effect's back-pointer through `OnCycleGone` and the effect
+dies on its next Update.
 
 ## The sky stencil, and the moon that was drawn twice
 
