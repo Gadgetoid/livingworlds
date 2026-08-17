@@ -7,3 +7,4 @@ out.*/
 .venv/
 *.pyc
 __pycache__/
+web/

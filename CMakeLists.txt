@@ -9,6 +9,15 @@ set(CMAKE_CXX_FLAGS_RELEASE "-O3")
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# -fexceptions is not optional here: cArtFile::Open throws lw::Error, and a
+# default Emscripten build has C++ exceptions off, where a throw aborts with no
+# message and no stack. It has to be set before any target is declared, since
+# add_compile_options only reaches the ones created after it.
+if(EMSCRIPTEN)
+  add_compile_options(-fexceptions)
+  add_link_options(-fexceptions -sALLOW_MEMORY_GROWTH=1)
+endif()
+
 add_library(lw
     src/object.cpp
     src/geometry.cpp
@@ -20,6 +29,7 @@ add_library(lw
     src/png.cpp
     src/event.cpp
     src/almanac.cpp
+    src/sha256.cpp
     src/cycling.cpp
     src/scene.cpp
 )
@@ -80,9 +90,31 @@ target_link_libraries(artplan PRIVATE lw)
 
 # The viewer needs SDL3 and pulls Dear ImGui at configure time; the rest of the
 # tree builds without either.
-find_package(SDL3 QUIET CONFIG)
+#
+# LW_FETCH_SDL3 builds SDL3 from source instead of looking for an installed one.
+# Off, because a system SDL3 is faster to build against and is what a developer
+# on macOS or a recent Linux already has. CI turns it on, which is what makes the
+# three platforms configure identically.
+option(LW_FETCH_SDL3 "Build SDL3 from source instead of finding one" OFF)
+
+include(FetchContent)
+if(EMSCRIPTEN)
+  set(SDL3_FOUND TRUE)
+elseif(LW_FETCH_SDL3)
+  set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+  set(SDL_STATIC ON CACHE BOOL "" FORCE)
+  set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
+  FetchContent_Declare(SDL3
+      GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+      GIT_TAG release-3.4.14
+      GIT_SHALLOW TRUE)
+  FetchContent_MakeAvailable(SDL3)
+  set(SDL3_FOUND TRUE)
+else()
+  find_package(SDL3 QUIET CONFIG)
+endif()
+
 if(SDL3_FOUND)
-  include(FetchContent)
   FetchContent_Declare(imgui
       GIT_REPOSITORY https://github.com/ocornut/imgui.git
       GIT_TAG v1.92.9b
@@ -98,11 +130,25 @@ if(SDL3_FOUND)
       ${imgui_SOURCE_DIR}/backends/imgui_impl_sdlrenderer3.cpp)
   target_include_directories(imgui PUBLIC
       ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
-  target_link_libraries(imgui PUBLIC SDL3::SDL3)
+  if(EMSCRIPTEN)
+    target_compile_options(imgui PUBLIC --use-port=sdl3)
+  else()
+    target_link_libraries(imgui PUBLIC SDL3::SDL3)
+  endif()
 
   add_executable(lwviewer viewer/main.cpp viewer/timeline.cpp)
   target_include_directories(lwviewer PRIVATE viewer)
-  target_link_libraries(lwviewer PRIVATE lw lwdisplay imgui SDL3::SDL3)
+  if(EMSCRIPTEN)
+    target_link_libraries(lwviewer PRIVATE lw lwdisplay imgui)
+    target_compile_options(lwviewer PRIVATE --use-port=sdl3)
+    target_link_options(lwviewer PRIVATE --use-port=sdl3
+        -sEXPORTED_RUNTIME_METHODS=ccall,FS
+        -sSTACK_SIZE=1048576
+        --shell-file ${CMAKE_CURRENT_SOURCE_DIR}/viewer/web/shell.html)
+    set_target_properties(lwviewer PROPERTIES SUFFIX ".html")
+  else()
+    target_link_libraries(lwviewer PRIVATE lw lwdisplay imgui SDL3::SDL3)
+  endif()
   target_compile_options(lwviewer PRIVATE -Wall -Wextra)
   # The event list is a look at the port, not at the scene. Build with
   # -DCMAKE_BUILD_TYPE=Debug to get it.

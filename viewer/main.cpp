@@ -15,12 +15,17 @@
 #include <string>
 #include <vector>
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
+
 #include "crt.hpp"
 #include "scalers.hpp"
 #include "timeline.hpp"
 #include "lw/artfile.hpp"
 #include "lw/error.hpp"
 #include "lw/scene.hpp"
+#include "lw/sha256.hpp"
 #include "lw/stream.hpp"
 
 namespace {
@@ -80,7 +85,7 @@ struct App {
     // cFader::Blend, is the palette keyframe blend and its three callers are all
     // inside seg15's BuildPaletteForTime.
     //
-    // Held after the scaler and the filter rather than before, so both ends of
+    // Held after the scaler and the filter, not before, so both ends of
     // the fade are a properly upscaled frame; blending first would hand the
     // pixel-art scaler, which compares pixels for equality, half a second of
     // images that match nothing.
@@ -102,6 +107,36 @@ struct App {
         int super = 1;
         bool operator==(const Key&) const = default;
     } shownKey;
+
+    std::string artSha;
+    bool artMismatch = false;
+
+    // Both entry points come through here: argv on a desktop build, and the
+    // file the page hands over on a web one. The digest is checked but not
+    // enforced -- a different .ART still renders, it just may not match what the
+    // port was read against.
+    bool OpenArt(const char* path) {
+        artSha = lw::Sha256File(path);
+        artMismatch = artSha != lw::kArtSha256;
+        file.Close();
+        file.Init();
+        file.SetName(path);
+        art.Init();
+        try {
+            file.Open();
+            art.Open(&file);
+        } catch (const lw::Error& e) {
+            std::fprintf(stderr, "%s\n", e.what());
+            return false;
+        }
+        const std::time_t tt = std::time(nullptr);
+        if (const std::tm* lt = std::localtime(&tt)) {
+            when = (lt->tm_mday - 1) * 86400.0 + lt->tm_hour * 3600.0 +
+                   lt->tm_min * 60.0 + lt->tm_sec;
+            month = lt->tm_mon + 1;
+        }
+        return Load(month);
+    }
 
     bool Load(int m) {
         lw::Scene fresh;
@@ -307,7 +342,7 @@ void DrawPanel(App& app) {
         ImGui::Dummy(ImVec2(cell * 16.0f, cell * 16.0f + 4.0f));
     }
 
-    // A look at the port rather than at the scene, so it needs -DCMAKE_BUILD_TYPE=Debug.
+    // A look at the port, not at the scene, so it needs -DCMAKE_BUILD_TYPE=Debug.
 #ifdef LW_DEBUG
     if (ImGui::CollapsingHeader("Debug")) {
         Section("Engine");
@@ -381,104 +416,83 @@ void DrawFps(SDL_Renderer* renderer, const SDL_FRect& scene, float density,
 
 }  // namespace
 
-int main(int argc, char** argv) {
-    if (argc < 2) {
-        std::fprintf(stderr, "usage: lwviewer <LVNGWRLD.ART> [month]\n");
-        return 2;
-    }
+namespace {
 
+// Everything a frame needs. Emscripten drives the loop through a bare callback,
+// so this is reached through a pointer instead of being captured.
+struct Host {
     App app;
-    app.file.Init();
-    app.file.SetName(argv[1]);
-    app.art.Init();
-    try {
-        app.file.Open();
-        app.art.Open(&app.file);
-    } catch (const lw::Error& e) {
-        std::fprintf(stderr, "%s\n", e.what());
-        return 1;
-    }
-    // Where the calendar is, which is where the original came up. The scene
-    // clock is the wall clock plus an offset: SceneTimeOfDay (seg25:051D) and
-    // SceneDayOfMonth both call rtl_dos_gettime and rtl_dos_getdate, add the
-    // cTime object's value at +4, and convert back. cTime::Reset (seg25:084F)
-    // zeroes that offset and only the preferences dialog, through
-    // cFerrari::SetSceneIndex, ever writes one.
-    {
-        const std::time_t tt = std::time(nullptr);
-        if (const std::tm* lt = std::localtime(&tt)) {
-            app.when = (lt->tm_mday - 1) * 86400.0 + lt->tm_hour * 3600.0 +
-                       lt->tm_min * 60.0 + lt->tm_sec;
-            app.month = lt->tm_mon + 1;
-        }
-    }
-    if (!app.Load(argc > 2 ? std::atoi(argv[2]) : app.month)) {
-        std::fprintf(stderr, "month failed to load\n");
-        return 1;
-    }
-
-    if (!SDL_Init(SDL_INIT_VIDEO)) {
-        std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
-        return 1;
-    }
-    float mainScale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
-    if (mainScale <= 0.0f) mainScale = 1.0f;
-    // Sized so the scene sits at exactly the scaler's factor with no fit
-    // scaling either way, with the panel beside it and the timeline under it.
-    // kTimelineHint tracks Timeline::Height at a 13px font, which is not
-    // callable before there is a frame to ask.
-    const float sceneW = static_cast<float>(app.scene.Width()) *
-                         lw::kScalers[app.scaler].factor;
-    const float sceneH = static_cast<float>(app.scene.Height()) *
-                         lw::kScalers[app.scaler].factor;
-    constexpr float kTimelineHint = 200.0f;
-    SDL_Window* window = SDL_CreateWindow(
-        "Living Worlds",
-        static_cast<int>((kPanelWidth + sceneW + 8.0f) * mainScale),
-        static_cast<int>((sceneH + kTimelineHint + 8.0f) * mainScale),
-        SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
-    SDL_Renderer* renderer = SDL_CreateRenderer(window, nullptr);
-    if (!window || !renderer) {
-        std::fprintf(stderr, "SDL create: %s\n", SDL_GetError());
-        return 1;
-    }
-    SDL_SetRenderVSync(renderer, 1);
-
-    IMGUI_CHECKVERSION();
-    ImGui::CreateContext();
-    ImGui::StyleColorsDark();
-    // Display content scale and pixel density are different things and each
-    // wants handling once. The content scale is the user's UI scaling and
-    // belongs in the style; the pixel density belongs on the renderer, below.
-    // Putting the density in the style as well draws every widget at twice its
-    // logical size while the mouse stays in points, and nothing lines up.
-    ImGui::GetStyle().ScaleAllSizes(mainScale);
-    ImGui::GetStyle().FontScaleDpi = mainScale;
-    // Room to breathe. ScaleAllSizes has already applied the content scale, so
-    // these are scaled too rather than set over the top of it.
-    ImGuiStyle& style = ImGui::GetStyle();
-    style.ItemSpacing.y = 7.0f * mainScale;
-    style.ItemInnerSpacing.x = 8.0f * mainScale;
-    style.FramePadding.y = 5.0f * mainScale;
-    style.WindowPadding = ImVec2(12.0f * mainScale, 12.0f * mainScale);
-    ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
-    ImGui_ImplSDLRenderer3_Init(renderer);
-
-    std::uint64_t last = SDL_GetTicksNS();
+    SDL_Window* window = nullptr;
+    SDL_Renderer* renderer = nullptr;
+    float mainScale = 1.0f;
+    std::uint64_t last = 0;
     bool quit = false;
-    while (!quit) {
+};
+
+Host* g_host = nullptr;
+
+}  // namespace
+
+#ifdef __EMSCRIPTEN__
+// The page writes the chosen file into MEMFS and calls this. 0 on success, 1 if
+// the file will not open, 2 if it opens but is not the .ART this port was read
+// against, which is a warning and not a refusal.
+extern "C" EMSCRIPTEN_KEEPALIVE int lw_open_art(const char* path) {
+    if (!g_host) return 1;
+    if (!g_host->app.OpenArt(path)) return 1;
+    return g_host->app.artMismatch ? 2 : 0;
+}
+#endif
+
+namespace {
+
+// One frame. A browser build cannot sit in a loop of its own, so the loop body
+// is a function either side can call.
+void Frame(void* arg) {
+    Host& host = *static_cast<Host*>(arg);
+    App& app = host.app;
+    SDL_Window* window = host.window;
+    SDL_Renderer* renderer = host.renderer;
+    const float mainScale = host.mainScale;
+    (void)window;
         SDL_Event ev;
         while (SDL_PollEvent(&ev)) {
             ImGui_ImplSDL3_ProcessEvent(&ev);
-            if (ev.type == SDL_EVENT_QUIT) quit = true;
+            if (ev.type == SDL_EVENT_QUIT) host.quit = true;
             if (ev.type == SDL_EVENT_KEY_DOWN &&
                 ev.key.scancode == SDL_SCANCODE_ESCAPE)
-                quit = true;
+                host.quit = true;
         }
 
         const std::uint64_t now = SDL_GetTicksNS();
-        const double dt = (now - last) / 1e9;
-        last = now;
+        const double dt = (now - host.last) / 1e9;
+        host.last = now;
+
+        // A web build comes up before it has an .ART, so everything below, which
+        // reads the scene, waits for the page to hand one over.
+        if (!app.loaded) {
+            ImGui_ImplSDLRenderer3_NewFrame();
+            ImGui_ImplSDL3_NewFrame();
+            ImGui::NewFrame();
+            ImGui::SetNextWindowPos(ImVec2(20, 20));
+            ImGui::Begin("Living Worlds", nullptr,
+                         ImGuiWindowFlags_AlwaysAutoResize |
+                             ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoTitleBar);
+            ImGui::TextUnformatted("LIVING WORLDS");
+            ImGui::Spacing();
+            ImGui::TextUnformatted("Choose or drop LVNGWRLD.ART to begin.");
+            ImGui::End();
+            ImGui::Render();
+            SDL_SetRenderScale(host.renderer, 1.0f, 1.0f);
+            SDL_SetRenderDrawColor(host.renderer, 18, 18, 22, 255);
+            SDL_RenderClear(host.renderer);
+            const ImGuiIO& waiting = ImGui::GetIO();
+            SDL_SetRenderScale(host.renderer, waiting.DisplayFramebufferScale.x,
+                               waiting.DisplayFramebufferScale.y);
+            ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), host.renderer);
+            SDL_RenderPresent(host.renderer);
+            return;
+        }
 
         if (app.followClock) {
             // How the original ran: the scene clock is the wall clock.
@@ -647,14 +661,102 @@ int main(int argc, char** argv) {
         SDL_SetRenderScale(renderer, density, io.DisplayFramebufferScale.y);
         ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
         SDL_RenderPresent(renderer);
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    static Host host;
+    g_host = &host;
+    App& app = host.app;
+
+#ifndef __EMSCRIPTEN__
+    if (argc < 2) {
+        std::fprintf(stderr, "usage: lwviewer <LVNGWRLD.ART> [month]\n");
+        return 2;
     }
+    if (!app.OpenArt(argv[1])) return 1;
+    if (argc > 2 && !app.Load(std::atoi(argv[2]))) {
+        std::fprintf(stderr, "month failed to load\n");
+        return 1;
+    }
+    if (app.artMismatch)
+        std::fprintf(stderr,
+                     "warning: sha256 %s\n         expected %s\n",
+                     app.artSha.c_str(), lw::kArtSha256);
+#else
+    // The page supplies the file through lw_open_art, so the window comes up
+    // first and the scene arrives later.
+    (void)argc;
+    (void)argv;
+#endif
+
+    if (!SDL_Init(SDL_INIT_VIDEO)) {
+        std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
+        return 1;
+    }
+    host.mainScale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
+    if (host.mainScale <= 0.0f) host.mainScale = 1.0f;
+    const float mainScale = host.mainScale;
+
+    // Sized so the scene sits at exactly the scaler's factor with no fit scaling
+    // either way, with the panel beside it and the timeline under it.
+    // kTimelineHint tracks Timeline::Height at a 13px font, which is not
+    // callable before there is a frame to ask.
+    const float sceneW = static_cast<float>(app.loaded ? app.scene.Width() : 345) *
+                         lw::kScalers[app.scaler].factor;
+    const float sceneH = static_cast<float>(app.loaded ? app.scene.Height() : 454) *
+                         lw::kScalers[app.scaler].factor;
+    constexpr float kTimelineHint = 200.0f;
+    host.window = SDL_CreateWindow(
+        "Living Worlds",
+        static_cast<int>((kPanelWidth + sceneW + 8.0f) * mainScale),
+        static_cast<int>((sceneH + kTimelineHint + 8.0f) * mainScale),
+        SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+    host.renderer = SDL_CreateRenderer(host.window, nullptr);
+    if (!host.window || !host.renderer) {
+        std::fprintf(stderr, "SDL create: %s\n", SDL_GetError());
+        return 1;
+    }
+    SDL_SetRenderVSync(host.renderer, 1);
+
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGui::StyleColorsDark();
+    // Display content scale and pixel density are different things and each
+    // wants handling once. The content scale is the user's UI scaling and
+    // belongs in the style; the pixel density belongs on the renderer, below.
+    // Putting the density in the style as well draws every widget at twice its
+    // logical size while the mouse stays in points, and nothing lines up.
+    ImGui::GetStyle().ScaleAllSizes(mainScale);
+    ImGui::GetStyle().FontScaleDpi = mainScale;
+    // Room to breathe. ScaleAllSizes has already applied the content scale, so
+    // these are scaled too rather than set over the top of it.
+    ImGuiStyle& style = ImGui::GetStyle();
+    style.ItemSpacing.y = 7.0f * mainScale;
+    style.ItemInnerSpacing.x = 8.0f * mainScale;
+    style.FramePadding.y = 5.0f * mainScale;
+    style.WindowPadding = ImVec2(12.0f * mainScale, 12.0f * mainScale);
+    ImGui_ImplSDL3_InitForSDLRenderer(host.window, host.renderer);
+    ImGui_ImplSDLRenderer3_Init(host.renderer);
+
+    host.last = SDL_GetTicksNS();
+
+#ifdef __EMSCRIPTEN__
+    // 0 means "match the display refresh", which requestAnimationFrame gives.
+    // The loop never returns, so the shutdown below is desktop-only.
+    emscripten_set_main_loop_arg(Frame, &host, 0, 1);
+    return 0;
+#else
+    while (!host.quit) Frame(&host);
 
     ImGui_ImplSDLRenderer3_Shutdown();
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();
     if (app.texture) SDL_DestroyTexture(app.texture);
-    SDL_DestroyRenderer(renderer);
-    SDL_DestroyWindow(window);
+    SDL_DestroyRenderer(host.renderer);
+    SDL_DestroyWindow(host.window);
     SDL_Quit();
     return 0;
+#endif
 }

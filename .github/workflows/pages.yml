@@ -1,0 +1,57 @@
+name: pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# One deployment at a time, and let a newer push finish rather than queue behind
+# a run that is already stale.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+          actions-cache-folder: emsdk-cache
+
+      # SDL3 comes from the Emscripten port, so there is nothing to install and
+      # nothing to find: see the EMSCRIPTEN branch in CMakeLists.txt.
+      - name: Build
+        run: |
+          emcmake cmake -S . -B web -DCMAKE_BUILD_TYPE=Release
+          cmake --build web --target lwviewer --parallel
+
+      # emcc names the page after the target. Pages wants index.html.
+      - name: Stage
+        run: |
+          mkdir -p site
+          cp web/lwviewer.html site/index.html
+          cp web/lwviewer.js web/lwviewer.wasm site/
+          ls -la site
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

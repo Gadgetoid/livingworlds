@@ -1,0 +1,102 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux
+            os: ubuntu-latest
+          - name: macos
+            os: macos-latest
+          - name: windows
+            os: windows-latest
+
+    steps:
+      - uses: actions/checkout@v5
+
+      # SDL3 is built from source on every platform, so all three configure the
+      # same way. It needs X11 and Wayland headers to produce a usable video
+      # backend on Linux; macOS and Windows have theirs in the SDK.
+      - name: SDL3 build dependencies
+        if: matrix.name == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev \
+            libxfixes-dev libxss-dev libwayland-dev libxkbcommon-dev \
+            libdecor-0-dev libasound2-dev libpulse-dev ninja-build
+
+      - uses: hendrikmuhs/ccache-action@v1
+        with:
+          key: ${{ matrix.name }}
+          variant: sccache
+
+      - name: Configure
+        run: >
+          cmake -S . -B build
+          -DCMAKE_BUILD_TYPE=Release
+          -DLW_FETCH_SDL3=ON
+          -DCMAKE_C_COMPILER_LAUNCHER=sccache
+          -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      # lw_check runs its behavioural and layout checks without an .ART. Point
+      # LW_ART at one and it adds the format checks; the file is not in the tree.
+      - name: Test
+        run: ctest --test-dir build --build-config Release --output-on-failure
+
+      # The Release/ subdirectory is a multi-config generator thing, so Windows
+      # puts its binaries one level deeper than the other two.
+      - name: Collect
+        shell: bash
+        run: |
+          mkdir -p dist
+          for d in build/Release build; do
+            [ -d "$d" ] || continue
+            find "$d" -maxdepth 1 -type f \( -name 'lwviewer*' -o -name 'art*' \) \
+              ! -name '*.o' -exec cp {} dist/ \;
+            break
+          done
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lvngwrld-${{ matrix.name }}
+          path: dist/
+          if-no-files-found: error
+
+  # The browser build, so a pull request catches a break without deploying. The
+  # deploy itself is pages.yml, which only runs on main.
+  wasm:
+    name: wasm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+          actions-cache-folder: emsdk-cache
+
+      - name: Build
+        run: |
+          emcmake cmake -S . -B web -DCMAKE_BUILD_TYPE=Release
+          cmake --build web --target lwviewer --parallel
+
+      # The engine on its own, which needs no SDL, so the checks run under node.
+      - name: Test
+        run: |
+          cmake --build web --target lw_check --parallel
+          node web/lw_check.js
